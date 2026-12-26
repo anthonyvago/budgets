@@ -247,7 +247,8 @@ enum SpendingAnalysis {
         guard complete.count >= 2 else { return [:] }
         let periodEntries = complete.map { entries(in: $0, data: data) }
         var result: [PersistentIdentifier: Suggestion] = [:]
-        for category in categories {
+        // Not for a category that doesn't come back.
+        for category in categories where !category.isOneTime {
             let totals = periodEntries.map { total(for: category, in: $0) }
             let values = totals.map(\.counted)
             result[category.persistentModelID] = Suggestion(

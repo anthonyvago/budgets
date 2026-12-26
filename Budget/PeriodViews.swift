@@ -304,6 +304,7 @@ struct PeriodFixedCostsView: View {
 struct ChangeScopePicker: View {
     @Binding var fromNowOn: Bool
     let isNew: Bool
+    var title: String? = nil
 
     private var footer: String {
         if isNew {
@@ -323,6 +324,8 @@ struct ChangeScopePicker: View {
                 Text("From now on").tag(true)
             }
             .pickerStyle(.segmented)
+        } header: {
+            if let title { Text(title) }
         } footer: {
             Text(footer)
         }

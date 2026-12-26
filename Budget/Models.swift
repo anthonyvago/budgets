@@ -24,6 +24,8 @@ final class BudgetCategory {
     var carryOver: Bool = false
     /// The first period whose rest moves on (its start). See `BudgetCarry`.
     var carrySince: Date?
+    /// Only in the periods it has a `PeriodBudget` in (also one of 0): later ones don't get it.
+    var isOneTime: Bool = false
     /// Subcategories, one per line. See `Subcategories`.
     var subNames: String = ""
     var subList: [String] {
@@ -348,7 +350,7 @@ extension BudgetPeriod {
         return (budgets ?? []).first { $0.category?.persistentModelID == id }
     }
 
-    /// Your usual budget, without what was moved or left over. The next period gets the same.
+    /// Without what was moved or left over. The next period gets the same, unless it has a `usualMoney`.
     func baseBudget(for category: BudgetCategory) -> Decimal {
         budgetItem(for: category)?.money ?? 0
     }
@@ -380,6 +382,12 @@ final class PeriodBudget {
     var money: Decimal {
         get { Decimal(money: amount) }
         set { amount = newValue.double }
+    }
+    /// What new periods get, when `money` is for this period only.
+    private var usual: Double?
+    var usualMoney: Decimal? {
+        get { usual.map { Decimal(money: $0) } }
+        set { usual = newValue?.double }
     }
     /// Moved from or to other budgets, in this period only.
     private var moved: Double = 0

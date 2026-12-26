@@ -69,6 +69,7 @@
 "%@ per period needed" = "%@ per periode nodig";
 "%@ Recognised at your bank." = "%@ Herkend bij je bank.";
 "%@ saved" = "%@ bewaard";
+"%@ this period" = "%@ deze periode";
 "%@ to %@" = "%@ naar %@";
 "%@ to come" = "nog %@";
 "%@ · %lld× in 6 months · last %@" = "%@ · %lld× in 6 maanden · laatst %@";
@@ -547,6 +548,7 @@
 "For cash you got without your bank showing it, for example money someone gave you. Withdrawals from a connected bank are added automatically." = "Voor contant geld dat je bank niet laat zien, bijvoorbeeld geld dat je van iemand kreeg. Geldopnames van een gekoppelde bank komen er vanzelf bij.";
 "For example from your own savings. Not counted anywhere." = "Bijvoorbeeld van je eigen spaargeld. Telt nergens mee.";
 "For example holiday pay or a tax refund. It moves to its own period by itself." = "Bijvoorbeeld vakantiegeld of belastingteruggave. Het gaat vanzelf naar de juiste periode.";
+"For something once, like a party or moving house. Off: the category comes back every period." = "Voor iets eenmaligs, zoals een feest of een verhuizing. Uit: de categorie komt elke periode terug.";
 "For Tessera: add a Custom card tile and pick sensor.budget_card_overview, sensor.budget_card_budgets or sensor.budget_card_goals. If Home Assistant named them differently, look for the device Budget." = "Voor Tessera: voeg een Custom card-tegel toe en kies sensor.budget_card_overview, sensor.budget_card_budgets of sensor.budget_card_goals. Heeft Home Assistant ze anders genoemd, zoek dan bij het apparaat Budget.";
 "For the automatic backup, choose the \"Budget backup\" folder or the folder it's in." = "Kies voor de automatische back-up de map \"Budget backup\" of de map waar die in staat.";
 "For which payment?" = "Voor welke betaling?";
@@ -691,6 +693,7 @@
 "Last sent" = "Laatst verstuurd";
 "Later" = "Later";
 "Later payments to this shop get this category too." = "Latere betalingen aan deze winkel krijgen ook deze categorie.";
+"Later periods don't get this category." = "Latere periodes krijgen deze categorie niet.";
 "Leave it empty for no budget." = "Laat leeg voor geen budget.";
 "Leave out" = "Niet meetellen";
 "Left" = "Over";
@@ -767,6 +770,7 @@
 "Net income per period" = "Netto inkomen per periode";
 "Never" = "Nooit";
 "New" = "Nieuw";
+"New amount" = "Nieuw bedrag";
 "New bank payments will show up here." = "Nieuwe bankbetalingen komen hier te staan.";
 "New category" = "Nieuwe categorie";
 "New category…" = "Nieuwe categorie…";
@@ -889,9 +893,12 @@
 "Only if logging in doesn't work. Budget uses the token once and doesn't keep it." = "Alleen als inloggen niet werkt. Budget gebruikt het token één keer en bewaart het niet.";
 "Only if you reach Home Assistant outside your home without Home Assistant Cloud (with Home Assistant Cloud, Budget finds the way by itself). For Tailscale: the address of Home Assistant in the Tailscale app, with its port, like http://100.101.102.103:8123. Tailscale has to be on on your iPhone." = "Alleen als je Home Assistant buitenshuis bereikt zonder Home Assistant Cloud (met Home Assistant Cloud vindt Budget de weg vanzelf). Voor Tailscale: het adres van Home Assistant in de Tailscale-app, met de poort, zoals http://100.101.102.103:8123. Tailscale moet aanstaan op je iPhone.";
 "Only if you spend less" = "Alleen als je minder uitgeeft";
+"Only in one period" = "Alleen in één periode";
+"Only in this period" = "Alleen in deze periode";
 "Only this one" = "Alleen deze";
 "Only this period" = "Alleen deze periode";
 "Only this period changes. Other periods stay as they are." = "Alleen deze periode verandert. Andere periodes blijven zoals ze zijn.";
+"Only this period, usually %@" = "Alleen deze periode, normaal %@";
 "Only useful when the data itself is damaged. If this version can't read your data, putting a copy back doesn't help: install the previous version instead." = "Alleen nuttig als de gegevens zelf beschadigd zijn. Als deze versie je gegevens niet kan lezen, helpt een kopie terugzetten niet: installeer dan de vorige versie.";
 "Only when due" = "Alleen als het wordt afgeschreven";
 "Open a payment and choose %@ under Trip or project." = "Open een betaling en kies %@ bij Reis of project.";
@@ -1187,6 +1194,7 @@
 "The bank took too long to answer. Try again later." = "Het duurde te lang voor de bank antwoord gaf. Probeer het later opnieuw.";
 "The bank wasn't connected" = "De bank is niet gekoppeld";
 "The category counts for every period." = "De categorie geldt voor elke periode.";
+"The category is gone from later periods, and new periods don't get it. Earlier periods and all payments stay as they are." = "De categorie verdwijnt uit latere periodes, en nieuwe periodes krijgen hem niet. Eerdere periodes en alle betalingen blijven zoals ze zijn.";
 "The changes you made to its income and fixed costs are removed. Planned payments stay. The period is created again on payday." = "Je wijzigingen in het inkomen en de vaste lasten worden verwijderd. Geplande betalingen blijven staan. Op salarisdag wordt de periode opnieuw gemaakt.";
 "The copy couldn't be put back: %@" = "De kopie kon niet worden teruggezet: %@";
 "The copy is back in place. Close Budget completely (swipe it away) and open it again." = "De kopie staat weer op zijn plek. Sluit Budget helemaal (veeg het weg) en open het opnieuw.";
@@ -1225,9 +1233,12 @@
 "These payments don't show up under To check. A much higher amount than usual still does." = "Deze betalingen komen niet bij Nakijken. Een veel hoger bedrag dan normaal nog wel.";
 "They count in their own categories too. Swipe to leave one out here." = "Ze tellen ook mee in hun eigen categorie. Veeg om er hier een niet te laten meetellen.";
 "They keep the categories shown. %lld have no category." = "Ze houden de categorie die er staat. %lld hebben geen categorie.";
+"This amount is only for this period." = "Dit bedrag geldt alleen voor deze periode.";
+"This amount is only for this period. Other periods get %@." = "Dit bedrag geldt alleen voor deze periode. Andere periodes krijgen %@.";
 "This bank login doesn't match the one the app started. Please try connecting again." = "Deze inlog bij de bank hoort niet bij de koppeling die de app startte. Probeer het opnieuw.";
 "This bank only gives the amount and the day, not who you paid." = "Deze bank geeft alleen het bedrag en de dag door, niet aan wie je betaalde.";
 "This came off your balance, but your bank only sends the payment once it's booked. More than one payment? Change the amount, and the rest stays here. Swipe if it isn't spending." = "Dit is van je saldo af, maar je bank geeft de betaling pas door als hij geboekt is. Waren het meer betalingen? Pas het bedrag aan, dan blijft de rest hier staan. Veeg als het geen uitgave is.";
+"This category belongs to another period. Give it a budget to use it in this one too." = "Deze categorie hoort bij een andere periode. Geef hem een budget om hem ook in deze te gebruiken.";
 "This file isn't a Budget backup, or it's damaged." = "Dit bestand is geen back-up van Budget, of het is beschadigd.";
 "This folder already has a backup" = "In deze map staat al een back-up";
 "This folder can't be used: %@" = "Deze map kan niet worden gebruikt: %@";

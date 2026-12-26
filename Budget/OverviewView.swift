@@ -254,7 +254,8 @@ struct OverviewView: View {
                                                                 categories: categories, periods: periods))
             : [:]
 
-        let perCategory = categories.map { PeriodManager.spent(in: period, category: $0, expenses: expenses) }
+        let shown = PeriodManager.shownCategories(categories, in: period, expenses: expenses)
+        let perCategory = shown.map { PeriodManager.spent(in: period, category: $0, expenses: expenses) }
         let withoutCategory = PeriodManager.spentWithoutCategory(in: period, expenses: expenses)
         let countsTwice = expenses.filter { $0.hasAlso && period.contains($0.date) && !$0.alsoCounted.isEmpty }
 
@@ -263,7 +264,7 @@ struct OverviewView: View {
         let today: Double? = period.isCurrent ? Insights.elapsedFraction(of: period) : nil
 
         Section {
-            ForEach(Array(categories.enumerated()), id: \.element.persistentModelID) { index, category in
+            ForEach(Array(shown.enumerated()), id: \.element.persistentModelID) { index, category in
                 NavigationLink {
                     CategoryDetailView(category: category, period: period)
                 } label: {
@@ -291,7 +292,7 @@ struct OverviewView: View {
                 }
             }
             // Touch and hold a category, then drag it to reorder.
-            .onMove(perform: moveCategories)
+            .onMove { moveCategories(shown, from: $0, to: $1) }
 
             // Otherwise the rows wouldn't add up to the total above them.
             if withoutCategory != 0 {
@@ -387,9 +388,13 @@ struct OverviewView: View {
         PeriodManager.removePlannedPeriod(period, context: context)
     }
 
-    private func moveCategories(from source: IndexSet, to destination: Int) {
-        var reordered = categories
-        reordered.move(fromOffsets: source, toOffset: destination)
+    /// The ones that aren't in this period keep their place.
+    private func moveCategories(_ shown: [BudgetCategory], from source: IndexSet, to destination: Int) {
+        var moved = shown
+        moved.move(fromOffsets: source, toOffset: destination)
+        let ids = Set(shown.map(\.persistentModelID))
+        var next = moved.makeIterator()
+        let reordered = categories.map { ids.contains($0.persistentModelID) ? next.next() ?? $0 : $0 }
         for (index, category) in reordered.enumerated() {
             category.sortOrder = index
         }

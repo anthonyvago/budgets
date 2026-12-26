@@ -120,6 +120,8 @@ struct CategoryBackup: Codable {
     /// From which period what's left moves on, and the subcategories (from 1.24).
     var carrySince: Date?
     var subcategories: [String]?
+    /// Only for one period, and (in `PeriodBudgetBackup`) what new periods get.
+    var isOneTime: Bool?
 }
 
 struct IncomeSourceBackup: Codable {
@@ -163,6 +165,7 @@ struct PeriodBudgetBackup: Codable {
     var amount: Decimal
     /// Moved between budgets in this period (from 1.24).
     var moved: Decimal?
+    var usual: Decimal?
 }
 
 struct IncomeEntryBackup: Codable {
@@ -279,7 +282,8 @@ enum BackupManager {
                                                 colorName: category.colorName, budget: category.startingBudget,
                                                 carryOver: category.carryOver, sortOrder: category.sortOrder,
                                                 carrySince: category.carrySince,
-                                                subcategories: category.subList.isEmpty ? nil : category.subList))
+                                                subcategories: category.subList.isEmpty ? nil : category.subList,
+                                                isOneTime: category.isOneTime ? true : nil))
         }
 
         var sourceItems: [IncomeSourceBackup] = []
@@ -325,7 +329,7 @@ enum BackupManager {
             }
             let budgetItems = (period.budgets ?? []).map { item in
                 PeriodBudgetBackup(categoryID: categoryID(of: item.category), amount: item.money,
-                                   moved: item.movedMoney == 0 ? nil : item.movedMoney)
+                                   moved: item.movedMoney == 0 ? nil : item.movedMoney, usual: item.usualMoney)
             }
             periodItems.append(PeriodBackup(startDate: period.startDate, endDate: period.endDate,
                                             isCheckedIn: period.isCheckedIn,
@@ -473,6 +477,7 @@ enum BackupManager {
                                           budget: item.budget, carryOver: item.carryOver, sortOrder: item.sortOrder)
             category.carrySince = item.carrySince
             category.subList = item.subcategories ?? []
+            category.isOneTime = item.isOneTime ?? false
             context.insert(category)
             categories[item.id] = category
         }
@@ -511,6 +516,7 @@ enum BackupManager {
                 guard let category = categoryFor(budget.categoryID) else { continue }
                 let periodBudget = PeriodBudget(amount: budget.amount)
                 periodBudget.movedMoney = budget.moved ?? 0
+                periodBudget.usualMoney = budget.usual
                 context.insert(periodBudget)
                 periodBudget.period = period
                 periodBudget.category = category

@@ -440,8 +440,15 @@ struct CategoriesSettingsView: View {
                     } label: {
                         HStack(spacing: 12) {
                             CategoryIcon(category: category)
-                            Text(category.name)
-                                .foregroundStyle(.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(category.name)
+                                    .foregroundStyle(.primary)
+                                if category.isOneTime {
+                                    Text("Only in one period")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                             Spacer()
                             Image(systemName: "pencil")
                                 .foregroundStyle(.secondary)

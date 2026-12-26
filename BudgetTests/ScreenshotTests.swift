@@ -271,6 +271,14 @@ final class ScreenshotTests: XCTestCase {
             try save("39b-move-budget", height: 1000, MoveBudgetView(category: busiest, period: period, amount: 35))
             try save("39c-category-edit", height: 1500, CategoryEditSheet(category: busiest, period: period))
         }
+        // A category for one period, and an amount for one period.
+        let party = BudgetCategory(name: "Birthday party", icon: "gift", colorName: "purple", budget: 0, sortOrder: 90)
+        context.insert(party)
+        PeriodManager.keepOnly(party, in: period, budget: 150, context: context)
+        try save("39d-one-time-category", height: 1300, CategoryEditSheet(category: party, period: period))
+        PeriodManager.setBudget(475, for: groceries, in: period, onlyHere: true, context: context)
+        try save("39e-one-time-amount", height: 1300, CategoryEditSheet(category: groceries, period: period))
+        context.delete(party)
         let trip = TripBudget(name: "City trip", icon: "airplane", colorName: "teal", amount: 600,
                               startDate: .now.addingTimeInterval(-3 * 86_400), endDate: .now.addingTimeInterval(4 * 86_400))
         context.insert(trip)

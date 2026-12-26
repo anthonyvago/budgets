@@ -30,6 +30,7 @@ struct ExpenseFormView: View {
     /// Other categories it counts for in full.
     @State private var also: [BudgetCategory]
     @State private var subName: String
+    @Query private var periods: [BudgetPeriod]
     @Query(sort: \TripBudget.startDate, order: .reverse) private var trips: [TripBudget]
     /// The trip you chose; nil = as its date says.
     @State private var tripKey: String?
@@ -72,6 +73,14 @@ struct ExpenseFormView: View {
     }
 
     private var isEditing: Bool { expense != nil }
+
+    /// Without the categories that were for another period only, unless this payment has them.
+    private var choices: [BudgetCategory] {
+        let used = [selectedCategory].compactMap { $0 } + parts.compactMap(\.category) + also
+        let ids = Set(used.map(\.persistentModelID))
+        return categories.filter { $0.fits(date, in: periods) || ids.contains($0.persistentModelID) }
+    }
+
     private var amount: Decimal? { amountText.parsedAmount }
     private var canSave: Bool {
         amount != nil && selectedCategory != nil
@@ -93,7 +102,7 @@ struct ExpenseFormView: View {
                 // Category
                 Section {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) {
-                        ForEach(categories) { category in
+                        ForEach(choices) { category in
                             categoryChip(category)
                         }
                         newCategoryChip
@@ -108,7 +117,7 @@ struct ExpenseFormView: View {
                     manualDetailsSection
                 }
 
-                CategoryPartsSection(total: amount, main: selectedCategory, categories: categories,
+                CategoryPartsSection(total: amount, main: selectedCategory, categories: choices,
                                      drafts: $parts, also: $also)
 
                 if let expense, expense.money > 0 {
@@ -184,7 +193,7 @@ struct ExpenseFormView: View {
                     paymentMethod = hasBank && (cashOnHand ?? 0) > 0 ? "cash" : "bank"
                 }
                 if selectedCategory == nil {
-                    selectedCategory = categories.first { $0.name == lastCategoryName } ?? categories.first
+                    selectedCategory = choices.first { $0.name == lastCategoryName } ?? choices.first
                 }
                 if !isEditing, gap == nil {
                     // Small delay so the keyboard opens cleanly after the sheet animation.
