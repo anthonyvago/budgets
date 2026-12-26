@@ -122,11 +122,11 @@ struct CategoryEditView: View {
             budgetSection
 
             if asksScope {
-                ChangeScopePicker(fromNowOn: $alsoLater, isNew: false, title: L("New amount"))
+                ChangeScopePicker(fromNowOn: $alsoLater, isNew: false, title: L("This amount is for"))
             }
 
             Section {
-                Toggle("Only in this period", isOn: $isOneTime.animation(.budgetChange))
+                Toggle("One-time category", isOn: $isOneTime.animation(.budgetChange))
             } footer: {
                 Text(oneTimeText)
             }

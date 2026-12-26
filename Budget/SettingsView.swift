@@ -444,7 +444,7 @@ struct CategoriesSettingsView: View {
                                 Text(category.name)
                                     .foregroundStyle(.primary)
                                 if category.isOneTime {
-                                    Text("Only in one period")
+                                    Text("One-time category")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }

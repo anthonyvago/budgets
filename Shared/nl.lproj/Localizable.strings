@@ -770,7 +770,6 @@
 "Net income per period" = "Netto inkomen per periode";
 "Never" = "Nooit";
 "New" = "Nieuw";
-"New amount" = "Nieuw bedrag";
 "New bank payments will show up here." = "Nieuwe bankbetalingen komen hier te staan.";
 "New category" = "Nieuwe categorie";
 "New category…" = "Nieuwe categorie…";
@@ -887,14 +886,13 @@
 "on track for" = "op weg naar";
 "On your accounts, but not to spend" = "Op je rekeningen, maar niet om uit te geven";
 "One of my fixed costs" = "Een van mijn vaste lasten";
+"One-time category" = "Eenmalige categorie";
 "Only added to this period." = "Komt alleen in deze periode.";
 "Only counted in the period in which it's charged, based on the date above." = "Telt alleen mee in de periode waarin het wordt afgeschreven, gerekend vanaf de datum hierboven.";
 "Only for this period. Your usual budgets stay the same." = "Alleen voor deze periode. Je gewone budgetten blijven hetzelfde.";
 "Only if logging in doesn't work. Budget uses the token once and doesn't keep it." = "Alleen als inloggen niet werkt. Budget gebruikt het token één keer en bewaart het niet.";
 "Only if you reach Home Assistant outside your home without Home Assistant Cloud (with Home Assistant Cloud, Budget finds the way by itself). For Tailscale: the address of Home Assistant in the Tailscale app, with its port, like http://100.101.102.103:8123. Tailscale has to be on on your iPhone." = "Alleen als je Home Assistant buitenshuis bereikt zonder Home Assistant Cloud (met Home Assistant Cloud vindt Budget de weg vanzelf). Voor Tailscale: het adres van Home Assistant in de Tailscale-app, met de poort, zoals http://100.101.102.103:8123. Tailscale moet aanstaan op je iPhone.";
 "Only if you spend less" = "Alleen als je minder uitgeeft";
-"Only in one period" = "Alleen in één periode";
-"Only in this period" = "Alleen in deze periode";
 "Only this one" = "Alleen deze";
 "Only this period" = "Alleen deze periode";
 "Only this period changes. Other periods stay as they are." = "Alleen deze periode verandert. Andere periodes blijven zoals ze zijn.";
@@ -1233,6 +1231,7 @@
 "These payments don't show up under To check. A much higher amount than usual still does." = "Deze betalingen komen niet bij Nakijken. Een veel hoger bedrag dan normaal nog wel.";
 "They count in their own categories too. Swipe to leave one out here." = "Ze tellen ook mee in hun eigen categorie. Veeg om er hier een niet te laten meetellen.";
 "They keep the categories shown. %lld have no category." = "Ze houden de categorie die er staat. %lld hebben geen categorie.";
+"This amount is for" = "Dit bedrag geldt voor";
 "This amount is only for this period." = "Dit bedrag geldt alleen voor deze periode.";
 "This amount is only for this period. Other periods get %@." = "Dit bedrag geldt alleen voor deze periode. Andere periodes krijgen %@.";
 "This bank login doesn't match the one the app started. Please try connecting again." = "Deze inlog bij de bank hoort niet bij de koppeling die de app startte. Probeer het opnieuw.";
