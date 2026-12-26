@@ -58,7 +58,7 @@ enum PeriodManager {
         guard !empty.isEmpty else { return }
         let categories = (try? context.fetch(FetchDescriptor<BudgetCategory>())) ?? []
         for period in empty {
-            for category in categories where category.startingBudget > 0 {
+            for category in categories where category.startingBudget > 0 && !category.isOneTime {
                 let item = PeriodBudget(amount: category.startingBudget)
                 context.insert(item)
                 item.period = period
@@ -68,14 +68,18 @@ enum PeriodManager {
         context.saveOrReport()
     }
 
-    /// Sets a category's usual budget in one period (what was moved or left over stays on top).
+    /// Sets a category's budget in one period (what was moved or left over stays on top).
+    /// `onlyHere`: new periods keep getting the amount it had before.
     static func setBudget(_ amount: Decimal, for category: BudgetCategory, in period: BudgetPeriod,
-                          context: ModelContext) {
+                          onlyHere: Bool = false, context: ModelContext) {
         let id = category.persistentModelID
         if let existing = (period.budgets ?? []).first(where: { $0.category?.persistentModelID == id }) {
+            let usual = existing.usualMoney ?? existing.money
             existing.money = amount
+            existing.usualMoney = onlyHere && usual != amount ? usual : nil
         } else {
             let item = PeriodBudget(amount: amount)
+            item.usualMoney = onlyHere && amount != 0 ? 0 : nil
             context.insert(item)
             item.period = period
             item.category = category
@@ -83,16 +87,55 @@ enum PeriodManager {
         context.saveOrReport()
     }
 
+    /// Makes a category one for this period only: it's gone from the later periods, and new ones
+    /// don't get it. Earlier periods keep it.
+    static func keepOnly(_ category: BudgetCategory, in period: BudgetPeriod, budget: Decimal, context: ModelContext) {
+        category.isOneTime = true
+        setBudget(budget, for: category, in: period, context: context)
+        let id = category.persistentModelID
+        let periods = (try? context.fetch(FetchDescriptor<BudgetPeriod>())) ?? []
+        for later in periods where later.startDate > period.startDate {
+            for item in later.budgets ?? [] where item.category?.persistentModelID == id {
+                if item.movedMoney == 0 {
+                    context.delete(item)
+                } else {
+                    // Money you moved to it yourself doesn't disappear.
+                    item.money = 0
+                    item.usualMoney = nil
+                }
+            }
+        }
+        context.saveOrReport()
+    }
+
+    /// The categories to show in a period: not the ones for another period, unless something was spent on it.
+    static func shownCategories(_ categories: [BudgetCategory], in period: BudgetPeriod,
+                                expenses: [Expense]) -> [BudgetCategory] {
+        categories.filter { category in
+            category.isPart(of: period)
+                || spent(in: period, category: category, expenses: expenses) != 0
+                || fixedCosts(in: period, category: category) != 0
+        }
+    }
+
     /// Gives `period` the budgets of `source`; without a source, the categories' starting budgets.
-    static func copyBudgets(into period: BudgetPeriod, from source: BudgetPeriod?, context: ModelContext) {
+    /// Categories for one period stay where they are. `exactly`: also the amounts that were for that
+    /// period only.
+    static func copyBudgets(into period: BudgetPeriod, from source: BudgetPeriod?, exactly: Bool = false,
+                            context: ModelContext) {
         let categories = (try? context.fetch(FetchDescriptor<BudgetCategory>())) ?? []
-        for category in categories {
-            let amount = source.map { $0.baseBudget(for: category) } ?? category.startingBudget
+        for category in categories where !category.isOneTime {
+            let given = source?.budgetItem(for: category)
+            let usual = given?.usualMoney
+            var amount = source == nil ? category.startingBudget : given?.money ?? 0
+            if !exactly, let usual { amount = usual }
             let id = category.persistentModelID
             if let existing = (period.budgets ?? []).first(where: { $0.category?.persistentModelID == id }) {
                 existing.money = amount
-            } else if amount > 0 {
+                existing.usualMoney = exactly ? usual : nil
+            } else if amount > 0 || (exactly && usual != nil) {
                 let item = PeriodBudget(amount: amount)
+                item.usualMoney = exactly ? usual : nil
                 context.insert(item)
                 item.period = period
                 item.category = category
@@ -469,5 +512,18 @@ enum PeriodManager {
         let today = Calendar.current.startOfDay(for: .now)
         let days = Calendar.current.dateComponents([.day], from: today, to: period.endDate).day ?? 0
         return max(days, 1)
+    }
+}
+
+extension BudgetCategory {
+    /// Whether it belongs to this period: always, unless you made it for one period only.
+    func isPart(of period: BudgetPeriod) -> Bool {
+        !isOneTime || period.budgetItem(for: self) != nil
+    }
+
+    /// Whether a payment on this day can go to it.
+    func fits(_ date: Date, in periods: [BudgetPeriod]) -> Bool {
+        guard isOneTime, let period = periods.first(where: { $0.contains(date) }) else { return true }
+        return isPart(of: period)
     }
 }

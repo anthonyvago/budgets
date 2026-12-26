@@ -20,7 +20,10 @@ struct CategoryEditView: View {
     @State private var icon: String
     @State private var colorName: String
     @State private var budgetText: String?
+    /// A new amount: also for later periods, or only this one.
     @State private var alsoLater = true
+    /// The whole category is for this period only.
+    @State private var isOneTime: Bool
     @State private var carries: Bool
     @State private var subNames: [String]
     /// Picked by you: then typing a name no longer changes the icon.
@@ -47,6 +50,7 @@ struct CategoryEditView: View {
         _colorName = State(initialValue: category?.colorName ?? "")
         _iconChosen = State(initialValue: category != nil)
         _carries = State(initialValue: category?.carryOver == true && category?.carrySince != nil)
+        _isOneTime = State(initialValue: category?.isOneTime ?? false)
         _subNames = State(initialValue: category?.subList ?? [])
     }
 
@@ -66,6 +70,18 @@ struct CategoryEditView: View {
     private var currentBudget: Decimal {
         guard let category, let targetPeriod else { return 0 }
         return targetPeriod.baseBudget(for: category)
+    }
+
+    /// What other periods get, when this period's amount is a one-off.
+    private var usualBudget: Decimal? {
+        guard let category, !category.isOneTime else { return nil }
+        return targetPeriod?.budgetItem(for: category)?.usualMoney
+    }
+
+    /// Only when there's an amount to choose for.
+    private var asksScope: Bool {
+        guard category?.isOneTime == false, !isOneTime, let budgetValue else { return false }
+        return budgetValue != currentBudget || usualBudget != nil
     }
 
     private var budgetValue: Decimal? {
@@ -105,12 +121,22 @@ struct CategoryEditView: View {
 
             budgetSection
 
-            ChangeScopePicker(fromNowOn: $alsoLater, isNew: category == nil)
+            if asksScope {
+                ChangeScopePicker(fromNowOn: $alsoLater, isNew: false, title: L("This amount is for"))
+            }
 
             Section {
-                Toggle("Keep what's left", isOn: $carries)
+                Toggle("One-time category", isOn: $isOneTime.animation(.budgetChange))
             } footer: {
-                Text("What you don't spend is added to next period's budget. If you spend more, it's taken off. Handy for things like clothes or the car.")
+                Text(oneTimeText)
+            }
+
+            if !isOneTime {
+                Section {
+                    Toggle("Keep what's left", isOn: $carries)
+                } footer: {
+                    Text("What you don't spend is added to next period's budget. If you spend more, it's taken off. Handy for things like clothes or the car.")
+                }
             }
 
             SubcategorySection(names: $subNames)
@@ -152,6 +178,7 @@ struct CategoryEditView: View {
                 colorName = CategoryPalette.colors.first { !used.contains($0.name) }?.name ?? "teal"
             }
             if budgetText == nil {
+                alsoLater = usualBudget == nil
                 let start = startBudget ?? currentBudget
                 budgetText = start > 0 ? start.editableAmount : ""
             }
@@ -198,8 +225,24 @@ struct CategoryEditView: View {
                 Text("Budget")
             }
         } footer: {
-            Text("Leave it empty for no budget.")
+            if usualBudget == 0 {
+                Text("This amount is only for this period.")
+            } else if let usualBudget {
+                Text("This amount is only for this period. Other periods get \(usualBudget.asCurrency).")
+            } else {
+                Text("Leave it empty for no budget.")
+            }
         }
+    }
+
+    private var oneTimeText: String {
+        guard isOneTime else { return L("For something once, like a party or moving house. Off: the category comes back every period.") }
+        if let category, category.isOneTime, let targetPeriod, !category.isPart(of: targetPeriod) {
+            return L("This category belongs to another period. Give it a budget to use it in this one too.")
+        }
+        return category == nil
+            ? L("Later periods don't get this category.")
+            : L("The category is gone from later periods, and new periods don't get it. Earlier periods and all payments stay as they are.")
     }
 
     private func save() {
@@ -217,22 +260,36 @@ struct CategoryEditView: View {
                                     budget: budget, sortOrder: nextOrder)
             context.insert(target)
         }
-        if let targetPeriod, category == nil ? budget > 0 : budget != currentBudget {
-            PeriodManager.setBudget(budget, for: target, in: targetPeriod, context: context)
-            if alsoLater {
-                for later in laterPeriods {
-                    PeriodManager.setBudget(budget, for: target, in: later, context: context)
-                }
-            }
+        if let targetPeriod {
+            saveBudget(budget, for: target, in: targetPeriod)
         }
         target.subList = subNames
-        BudgetCarry.set(carries, for: target, context: context)
+        BudgetCarry.set(carries && !isOneTime, for: target, context: context)
         context.saveOrReport()
         SpendingHistory.shared.touch()
         Haptics.success()
         Toast.shared.show(category == nil ? L("\(trimmedName) added") : L("\(trimmedName) saved"), icon: icon, color: target.color)
         onSave?(target)
         dismiss()
+    }
+
+    private func saveBudget(_ budget: Decimal, for target: BudgetCategory, in period: BudgetPeriod) {
+        let wasOneTime = target.isOneTime
+        if isOneTime, !wasOneTime {
+            PeriodManager.keepOnly(target, in: period, budget: budget, context: context)
+        } else if isOneTime {
+            guard budget != currentBudget else { return }
+            PeriodManager.setBudget(budget, for: target, in: period, context: context)
+        } else {
+            target.isOneTime = false
+            let isForAll = category == nil || wasOneTime || alsoLater
+            guard wasOneTime || (category == nil ? budget > 0 : asksScope) else { return }
+            PeriodManager.setBudget(budget, for: target, in: period, onlyHere: !isForAll, context: context)
+            guard isForAll else { return }
+            for later in laterPeriods {
+                PeriodManager.setBudget(budget, for: target, in: later, context: context)
+            }
+        }
     }
 }
 

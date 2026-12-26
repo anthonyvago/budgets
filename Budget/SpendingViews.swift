@@ -395,7 +395,7 @@ struct SuggestBudgetsView: View {
                 Button("Apply") {
                     for category in changes where selected.contains(category.persistentModelID) {
                         guard let amount = suggestions[category.persistentModelID]?.amount else { continue }
-                        PeriodManager.setBudget(amount, for: category, in: period, context: context)
+                        PeriodManager.setBudget(amount, for: category, in: period, onlyHere: !alsoLater, context: context)
                         if alsoLater {
                             for item in later {
                                 PeriodManager.setBudget(amount, for: category, in: item, context: context)

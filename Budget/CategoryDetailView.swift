@@ -193,8 +193,12 @@ struct CategoryDetailView: View {
 
     /// What changed this period's budget, besides your usual one.
     private var budgetNote: String? {
-        guard let item = period.budgetItem(for: category), item.movedMoney != 0 || item.carriedMoney != 0 else { return nil }
-        var parts = [item.money.asCurrency + L(" usually")]
+        guard let item = period.budgetItem(for: category) else { return nil }
+        guard item.movedMoney != 0 || item.carriedMoney != 0 else {
+            return item.usualMoney.map { L("Only this period, usually \($0.asCurrency)") }
+        }
+        // An amount for this period only isn't the usual one.
+        var parts = [item.usualMoney == nil ? item.money.asCurrency + L(" usually") : L("\(item.money.asCurrency) this period")]
         if item.carriedMoney != 0 {
             parts.append((item.carriedMoney > 0 ? "+ " : "− ") + abs(item.carriedMoney).asCurrency + L(" from last period"))
         }
@@ -265,7 +269,7 @@ struct CategoryDetailView: View {
                 }
                 .font(.caption)
                 .padding(.top, 4)
-            } else if suggestion == nil {
+            } else if suggestion == nil, !category.isOneTime {
                 Label("A suggested budget appears after two full periods of payments.", systemImage: "wand.and.stars")
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -378,13 +378,21 @@ struct BankPickerView: View {
 
 struct CategoryMenu: View {
     let categories: [BudgetCategory]
+    /// The day of the payment: without the categories that were for another period only.
+    var date: Date? = nil
     @Binding var selection: BudgetCategory?
+    @Query private var periods: [BudgetPeriod]
     @State private var addingCategory = false
+
+    private var choices: [BudgetCategory] {
+        guard let date else { return categories }
+        return categories.filter { $0.fits(date, in: periods) || $0 === selection }
+    }
 
     var body: some View {
         Menu {
             Button("None") { selection = nil }
-            ForEach(categories) { category in
+            ForEach(choices) { category in
                 Button {
                     selection = category
                 } label: {

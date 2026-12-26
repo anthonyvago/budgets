@@ -142,7 +142,7 @@ struct UncategorizedPaymentsView: View {
                     }
                     .buttonStyle(.plain)
                     if !expense.hasParts {
-                        CategoryMenu(categories: categories, selection: Binding(
+                        CategoryMenu(categories: categories, date: expense.date, selection: Binding(
                             get: { expense.category },
                             set: { newValue in
                                 guard let newValue else { return }

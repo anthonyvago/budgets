@@ -269,7 +269,7 @@ struct ToCheckSection: View {
 
     /// The same category menu as everywhere else (imports, fixed costs, uncertain shops).
     private func categoryMenu(for expense: Expense) -> some View {
-        CategoryMenu(categories: categories, selection: Binding(
+        CategoryMenu(categories: categories, date: expense.date, selection: Binding(
             get: { expense.category },
             set: { newValue in
                 if let newValue {

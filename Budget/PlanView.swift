@@ -221,7 +221,7 @@ struct PeriodBudgetsView: View {
     var body: some View {
         List {
             Section {
-                ForEach(categories) { category in
+                ForEach(PeriodManager.shownCategories(categories, in: period, expenses: expenses)) { category in
                     let budget = period.budget(for: category)
                     let spent = PeriodManager.spent(in: period, category: category, expenses: expenses)
                     Button {
@@ -294,7 +294,7 @@ struct PeriodBudgetsView: View {
                             titleVisibility: .visible) {
             Button("Use them") {
                 if let previous {
-                    PeriodManager.copyBudgets(into: period, from: previous, context: context)
+                    PeriodManager.copyBudgets(into: period, from: previous, exactly: true, context: context)
                     context.saveOrReport()
                 }
             }

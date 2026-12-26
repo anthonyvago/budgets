@@ -12,7 +12,7 @@ A simple personal iOS app for budgeting from payday to payday.
 - Payday check-in to confirm income and fixed costs, with a look back at the last period, better budgets, and a choice: keep what's left to spend or save it
 - "Salary came early" to start the next period today
 - Extra income during a period (refunds, Tikkies)
-- Category budgets per period: move money between them, keep what's left per category, subcategories, and a separate budget for a trip or project
+- Category budgets per period: move money between them, keep what's left per category, subcategories, and a separate budget for a trip or project; a category or an amount can also be for one period only
 - "Can I afford it?", your money day by day until payday, and a calendar with everything that comes in and goes out
 - Money you put aside (spread costs, savings goals) isn't counted as free to spend
 - Bank sync you can follow: pull down and the app shows step by step what it's doing; when it syncs by itself (every time you open the app) you just keep going, with a small button to see the steps

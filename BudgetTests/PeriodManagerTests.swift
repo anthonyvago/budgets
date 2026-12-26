@@ -126,6 +126,81 @@ final class PeriodManagerTests: XCTestCase {
         XCTAssertEqual(PeriodManager.spent(in: november, category: groceries, expenses: allExpenses), 0)
     }
 
+    // MARK: Only this period
+
+    private func category(_ name: String, order: Int = 0) -> BudgetCategory {
+        let category = BudgetCategory(name: name, icon: "cart", colorName: "green", budget: 0, sortOrder: order)
+        context.insert(category)
+        return category
+    }
+
+    func testCategoryForOnePeriodLeavesThePlannedOne() throws {
+        let food = category("Food"), party = category("Party", order: 1)
+        let october = period(day(2026, 10, 20), day(2026, 11, 20), income: 1000)
+        PeriodManager.setBudget(300, for: food, in: october, context: context)
+        PeriodManager.setBudget(150, for: party, in: october, context: context)
+        let november = period(day(2026, 11, 20), day(2026, 12, 21), income: 1000)
+        XCTAssertEqual(november.budget(for: party), 150)
+
+        PeriodManager.keepOnly(party, in: october, budget: 150, context: context)
+        XCTAssertEqual(october.budget(for: party), 150)
+        XCTAssertEqual(november.budget(for: party), 0)
+        XCTAssertEqual(november.totalBudgets, 300)
+        let december = period(day(2026, 12, 21), day(2027, 1, 20), income: 1000)
+        func shown(_ period: BudgetPeriod) -> [String] {
+            PeriodManager.shownCategories([food, party], in: period, expenses: allExpenses).map(\.name)
+        }
+        XCTAssertEqual(shown(october), ["Food", "Party"])
+        XCTAssertEqual(shown(november), ["Food"])
+        XCTAssertEqual(shown(december), ["Food"])
+        XCTAssertTrue(party.fits(day(2026, 11, 1), in: [october, november, december]))
+        XCTAssertFalse(party.fits(day(2026, 12, 1), in: [october, november, december]))
+
+        // Something spent on it later: then it has to be in the list.
+        expense(20, on: day(2026, 12, 1), category: party)
+        XCTAssertEqual(shown(november), ["Food", "Party"])
+    }
+
+    func testCategoryForOnePeriodWithoutABudget() throws {
+        let party = category("Party")
+        let october = period(day(2026, 10, 20), day(2026, 11, 20), income: 1000)
+        let november = period(day(2026, 11, 20), day(2026, 12, 21), income: 1000)
+        PeriodManager.keepOnly(party, in: october, budget: 0, context: context)
+        XCTAssertTrue(party.isPart(of: october))
+        XCTAssertFalse(party.isPart(of: november))
+    }
+
+    func testAmountForOnePeriodIsNotCopied() throws {
+        let food = category("Food")
+        let october = period(day(2026, 10, 20), day(2026, 11, 20), income: 1000)
+        PeriodManager.setBudget(300, for: food, in: october, context: context)
+        PeriodManager.setBudget(450, for: food, in: october, onlyHere: true, context: context)
+        PeriodManager.setBudget(500, for: food, in: october, onlyHere: true, context: context)
+        XCTAssertEqual(october.budget(for: food), 500)
+        let november = period(day(2026, 11, 20), day(2026, 12, 21), income: 1000)
+        XCTAssertEqual(november.budget(for: food), 300)
+
+        // Asked for the same as the period before: also what was only for that period.
+        PeriodManager.copyBudgets(into: november, from: october, exactly: true, context: context)
+        XCTAssertEqual(november.budget(for: food), 500)
+        // From now on.
+        PeriodManager.setBudget(400, for: food, in: november, context: context)
+        let december = period(day(2026, 12, 21), day(2027, 1, 20), income: 1000)
+        XCTAssertEqual(december.budget(for: food), 400)
+    }
+
+    func testOnePeriodIsInTheBackup() throws {
+        let food = category("Food"), party = category("Party", order: 1)
+        let october = period(day(2026, 10, 20), day(2026, 11, 20), income: 1000)
+        PeriodManager.setBudget(300, for: food, in: october, context: context)
+        PeriodManager.setBudget(450, for: food, in: october, onlyHere: true, context: context)
+        PeriodManager.keepOnly(party, in: october, budget: 50, context: context)
+        let backup = BackupManager.makeBackup(context: context)
+        XCTAssertEqual(backup.categories.first { $0.name == "Party" }?.isOneTime, true)
+        XCTAssertNil(backup.categories.first { $0.name == "Food" }?.isOneTime)
+        XCTAssertEqual(backup.periods.first?.budgets?.first { $0.amount == 450 }?.usual, 300)
+    }
+
     func testFixedCostTemplatesAreChargedPerPeriod() throws {
         let rent = FixedCostTemplate(name: "Rent", amount: 850, frequency: .monthly, mode: .whenDue,
                                      anchorDate: day(2026, 1, 1), isSavings: false, sortOrder: 0)

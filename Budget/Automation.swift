@@ -281,6 +281,8 @@ enum BankSync {
         let categories = (try? context.fetch(FetchDescriptor<BudgetCategory>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
         let rules = (try? context.fetch(FetchDescriptor<CategoryRule>())) ?? []
 
+        let periods = (try? context.fetch(FetchDescriptor<BudgetPeriod>())) ?? []
+
         var remembered: [String: BudgetCategory] = [:]
         for expense in expenses.sorted(by: { $0.date < $1.date }) where expense.source == "bank" && !expense.needsReview && !expense.hasParts {
             if let category = expense.category {
@@ -318,7 +320,11 @@ enum BankSync {
             expense.externalID = pending ? Expense.pendingExternalID(for: transaction) : transaction.id
             expense.source = "bank"
             let key = transaction.merchantKey
-            let rule = AutoCategory.rule(for: transaction.categoryText, amount: transaction.amount, in: rules)
+            // Not a category that was for another period only.
+            let usable = categories.filter { $0.fits(transaction.date, in: periods) }
+            let found = AutoCategory.rule(for: transaction.categoryText, amount: transaction.amount, in: rules)
+            let rule = found?.category?.fits(transaction.date, in: periods) == false ? nil : found
+            let earlier = remembered[key].flatMap { $0.fits(transaction.date, in: periods) ? $0 : nil }
             // A shop you trust doesn't have to be checked, unless it's much more than usual.
             let isTrusted = rule?.isTrusted == true
                 && !ShopTrust.isUnusual(transaction.amount, earlier: amounts[key] ?? [])
@@ -328,9 +334,9 @@ enum BankSync {
             expense.originalCurrency = transaction.originalCurrency
             expense.originalMoney = transaction.originalAmount
             context.insert(expense)
-            expense.category = rule?.category ?? remembered[key]
+            expense.category = rule?.category ?? earlier
                 ?? AutoCategory.suggest(for: transaction.categoryText, mcc: transaction.mcc, amount: transaction.amount,
-                                        in: categories, rules: rules)
+                                        in: usable, rules: rules)
             expense.subName = subs[key] ?? ""
             // Only what's left for you to do.
             if !isTrusted { added += 1 }
