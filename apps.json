@@ -10,6 +10,15 @@
       "bundleIdentifier": "com.anthony.budget",
       "versions": [
         {
+          "version": "1.24.0",
+          "buildVersion": "60",
+          "date": "2026-12-26T23:51:43Z",
+          "localizedDescription": "Eenmalige categorie: zet hem aan en hij verdwijnt uit latere periodes. Een budget voor alleen deze periode komt niet meer terug in nieuwe periodes",
+          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.24.0/Budget.ipa",
+          "size": 4344527,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.23.0",
           "buildVersion": "59",
           "date": "2026-12-26T21:48:36Z",
@@ -88,15 +97,6 @@
           "localizedDescription": "Follow the bank sync: a full-screen view when you pull down, a small button when it syncs by itself",
           "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.18.0/Budget.ipa",
           "size": 2990019,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.17.0",
-          "buildVersion": "50",
-          "date": "2026-12-22T23:40:04Z",
-          "localizedDescription": "Split payments, shared payments with paybacks, clearer budgets on Home",
-          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.17.0/Budget.ipa",
-          "size": 2900758,
           "minOSVersion": "17.0"
         }
       ],
