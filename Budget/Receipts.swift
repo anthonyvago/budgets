@@ -154,13 +154,13 @@ enum Receipts {
         let account = known.account(of: payment)
         func score(_ expense: Expense) -> Double {
             let days = date.map { abs(expense.date.timeIntervalSince($0)) / 86_400 } ?? 0
-            return days - (isNamed(expense, in: words) ? 5 : 0) - (account?.name == expense.accountName ? 5 : 0)
+            return days - (isNamed(expense, in: words) ? 5 : 0) - (account == expense.accountName ? 5 : 0)
         }
         return expenses.filter { expense in
             guard expense.money == total, expense.source != "refund", !expense.hasReceipt else { return false }
             if payment.method == .card || account != nil, expense.isCash { return false }
             if payment.method == .cash, account == nil, expense.source == "bank" { return false }
-            if let account, account.isCertain, !expense.accountName.isEmpty, expense.accountName != account.name { return false }
+            if let account, !expense.accountName.isEmpty, expense.accountName != account { return false }
             // The bank can book it a few days later.
             guard let date else { return true }
             let days = expense.date.timeIntervalSince(date) / 86_400

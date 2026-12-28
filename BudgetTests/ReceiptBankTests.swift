@@ -3,7 +3,7 @@ import XCTest
 @testable import Budget
 
 /// A receipt of a card payment and the payment your bank sends are one payment.
-/// Account numbers and cards are made up.
+/// Account numbers are made up.
 @MainActor
 final class ReceiptBankTests: XCTestCase {
     private var context: ModelContext!
@@ -57,7 +57,7 @@ final class ReceiptBankTests: XCTestCase {
         let known = ReceiptBank.known(context: context)
         for line in ["IBAN NL00 TEST 0000 0043 00", "NL00TEST0000004300", "Rekening: NL**TEST******4300", "NLXXTESTXXXXXX4300",
                      "NL** **** **** 4300"] {
-            XCTAssertEqual(known.account(of: ReceiptPayment(lines: [line])), ReceiptBank.Account(name: "First", isCertain: true), line)
+            XCTAssertEqual(known.account(of: ReceiptPayment(lines: [line])), "First", line)
         }
         // The shop's own number, another account, and a VAT number.
         for line in ["IBAN NL00 SHOP 0000 0099 99", "NL**TEST******1111", "BTW NL001234567B01"] {
@@ -65,23 +65,12 @@ final class ReceiptBankTests: XCTestCase {
         }
     }
 
-    func testReadsTheCardButNotASavingsCard() {
-        XCTAssertEqual(ReceiptPayment(lines: ["Kaart: ************1234"]).cards, ["1234"])
-        XCTAssertEqual(ReceiptPayment(lines: ["673400XXXXXXXXX1234"]).cards, ["1234"])
-        XCTAssertEqual(ReceiptPayment(lines: ["BONUSKAART XX1234", "Klantenkaart ****1234", "TOTAAL 12,34"]).cards, [])
-    }
-
-    func testLearnsWhichAccountACardIsOf() {
-        let earlier = typed("5", "Bakery", day, receipt: ["PIN 5,00", "****1234"])
-        earlier.source = "bank"
-        earlier.accountName = "Second"
-        let payment = ReceiptPayment(lines: ["PIN 9,00", "****1234"])
-        XCTAssertEqual(ReceiptBank.known(context: context).account(of: payment), ReceiptBank.Account(name: "Second", isCertain: false))
-        // The same digits with another account: then it says nothing.
-        let other = typed("6", "Bakery", day, receipt: ["PIN 6,00", "****1234"])
-        other.source = "bank"
-        other.accountName = "First"
-        XCTAssertNil(ReceiptBank.known(context: context).account(of: payment))
+    func testACardNumberSaysNothingAboutTheAccount() {
+        let known = ReceiptBank.known(context: context)
+        for line in ["Kaart: ************4300", "673400XXXXXXXXX4300", "XXXX XXXX XXXX 4300"] {
+            XCTAssertNil(known.account(of: ReceiptPayment(lines: [line])), line)
+            XCTAssertTrue(ReceiptPayment(lines: [line]).masked.isEmpty, line)
+        }
     }
 
     // MARK: The bank sent it first

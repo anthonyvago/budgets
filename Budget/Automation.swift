@@ -267,8 +267,8 @@ enum BankSync {
             guard expense.money == transaction.amount, (-1...10).contains(days) else { return nil }
             let lines = expense.receiptLines
             let account = lines.isEmpty ? nil : known.account(of: ReceiptPayment(lines: lines))
-            let isAccount = account?.name == transaction.accountName
-            if let account, account.isCertain, !isAccount, !transaction.accountName.isEmpty { return nil }
+            let isAccount = account == transaction.accountName
+            if account != nil, !isAccount, !transaction.accountName.isEmpty { return nil }
             let words = MerchantKey.tokens(expense.note + " " + (ReceiptText.shop(in: lines) ?? ""))
             let isNamed = !names.isDisjoint(with: words)
             if days > 5, lines.isEmpty || !(isAccount || isNamed) { return nil }
