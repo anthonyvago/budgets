@@ -267,6 +267,7 @@
 "Average / week" = "Gem. / week";
 "avg %@" = "gem. %@";
 "Back" = "Terug";
+"Back in Transactions, to check" = "Weer bij Transacties, om na te kijken";
 "Back to the current period" = "Terug naar de huidige periode";
 "Back up all data" = "Back-up van alle gegevens";
 "Back up now" = "Nu back-up maken";
@@ -284,6 +285,7 @@
 "Banks" = "Banken";
 "Banks send a shop type (merchant category code) with card payments, but not every bank does. Without them, Budget goes by the shop's name and your rules (Settings → Shops and rules)." = "Banken sturen bij pinbetalingen een winkeltype mee (merchant category code), maar niet elke bank doet dat. Zonder type gaat Budget uit van de naam van de winkel en jouw regels (Instellingen → Winkels en regels).";
 "Before payday" = "Voor je salaris";
+"Between your accounts" = "Tussen je rekeningen";
 "Between your own accounts" = "Tussen je eigen rekeningen";
 "Budget" = "Budget";
 "Budget %@, change" = "Budget %@, wijzigen";
@@ -747,6 +749,7 @@
 "Money out: what was it for?" = "Geld eraf: waar was het voor?";
 "Money that came in" = "Geld dat binnenkwam";
 "Money without a budget" = "Geld zonder budget";
+"Money you moved yourself. It isn't counted as spending or income." = "Geld dat je zelf hebt overgeboekt. Het telt niet mee als uitgave of inkomen.";
 "Money you save" = "Geld dat je spaart";
 "Month after" = "Maand erna";
 "Month before" = "Maand ervoor";
@@ -758,6 +761,7 @@
 "Move budget" = "Budget verplaatsen";
 "Move budget here" = "Budget hierheen verplaatsen";
 "Move money to %@" = "Zet geld op %@";
+"Moved from %@" = "Overgeboekt van %@";
 "Municipal taxes" = "Gemeentebelasting";
 "Name" = "Naam";
 "Name at the bank (optional)" = "Naam bij de bank (niet verplicht)";
@@ -819,6 +823,7 @@
 "No subcategory" = "Geen subcategorie";
 "No transactions" = "Geen transacties";
 "No transactions in this period." = "Geen transacties in deze periode.";
+"No transfers" = "Geen overboekingen";
 "No trips or projects" = "Geen reizen of projecten";
 "No uncertain shops" = "Geen onzekere winkels";
 "No, I'll check" = "Nee, ik kijk het na";
@@ -826,6 +831,8 @@
 "None" = "Geen";
 "None of your other budgets has money left." = "In je andere budgetten is niets meer over.";
 "None of your payments has a shop type yet." = "Geen van je betalingen heeft al een winkeltype.";
+"Not a transfer" = "Geen overboeking";
+"Not a transfer? Swipe it to the left. Then it's back in Transactions, to check." = "Geen overboeking? Veeg hem naar links. Dan staat hij weer bij Transacties, om na te kijken.";
 "Not added" = "Niet toegevoegd";
 "Not all payments known" = "Niet alle betalingen bekend";
 "Not assigned" = "Niet verdeeld";
@@ -836,6 +843,7 @@
 "Not charged this period" = "Niet afgeschreven in deze periode";
 "Not counted" = "Telt niet mee";
 "Not counted yet" = "Nog niet geteld";
+"Not counted: it's between your accounts" = "Telt niet mee: het is tussen je rekeningen";
 "Not enough" = "Niet genoeg";
 "Not everything was synced" = "Niet alles is gesynchroniseerd";
 "Not in my fixed costs, just skip it" = "Niet bij mijn vaste lasten, sla hem gewoon over";

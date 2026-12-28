@@ -81,7 +81,8 @@ struct ExpensesView: View {
                 && filter.allows($0) && $0.matches(searchText)
         }
         let coming = filter.isOn && filter.account.isEmpty ? [] : incoming.filter {
-            isShown($0.date, needsCheck: $0.needsCheck) && filter.allows($0) && $0.matches(searchText)
+            // Between your own accounts: apart, at the end.
+            (isSearching || !$0.isOwnTransfer) && isShown($0.date, needsCheck: $0.needsCheck) && filter.allows($0) && $0.matches(searchText)
         }
         let items = outgoing.map(Item.expense) + coming.map(Item.incoming)
         let grouped = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.date) }
@@ -193,6 +194,10 @@ struct ExpensesView: View {
                         }
                         .textCase(nil)
                     }
+                }
+
+                if !isSearching, !filter.isOn, !isSelecting, let period {
+                    OwnTransfersSection(transfers: incoming.filter { $0.isOwnTransfer && period.contains($0.date) })
                 }
 
                 if hasBank, !isSearching, !filter.isOn, !isSelecting, let period, period.startDate <= .now {

@@ -56,6 +56,19 @@ struct IncomingBackup: Codable {
     var kind: String
     /// For how many people it paid back a payment.
     var people: Int?
+    /// Between your own accounts.
+    var transfer: TransferBackup?
+    var isNotTransfer: Bool?
+}
+
+struct TransferBackup: Codable {
+    var outgoingID: String
+    var outgoingName: String
+    var outgoingDate: Date?
+    var outgoingAccount: String?
+    var fromAccount: String
+    var toAccount: String
+    var marks: String
 }
 
 struct PlannedPaymentBackup: Codable {
@@ -414,7 +427,12 @@ enum BackupManager {
         let incomingItems = incomingModels.map { item in
             IncomingBackup(externalID: item.externalID, name: item.name, amount: item.money, date: item.date,
                            accountName: item.accountName, details: item.details, kind: item.kindRaw,
-                           people: item.people > 1 ? item.people : nil)
+                           people: item.people > 1 ? item.people : nil,
+                           transfer: !item.isOwnTransfer ? nil : TransferBackup(
+                               outgoingID: item.outgoingID, outgoingName: item.outgoingName,
+                               outgoingDate: item.outgoingDate, outgoingAccount: item.outgoingAccount, fromAccount: item.fromAccount,
+                               toAccount: item.toAccount, marks: item.transferMarks),
+                           isNotTransfer: item.isNotTransfer ? true : nil)
         }
 
         let payday = PaydayBackup(day: rule.day, saturday: rule.saturday.rawValue, sunday: rule.sunday.rawValue)
@@ -636,6 +654,18 @@ enum BackupManager {
                                           date: item.date, accountName: item.accountName, details: item.details)
             payment.kindRaw = item.kind
             payment.people = item.people ?? 1
+            payment.isNotTransfer = item.isNotTransfer ?? false
+            if let transfer = item.transfer {
+                payment.isOwnTransfer = true
+                payment.outgoingID = transfer.outgoingID
+                payment.outgoingName = transfer.outgoingName
+                payment.outgoingDate = transfer.outgoingDate
+                payment.outgoingAccount = transfer.outgoingAccount ?? ""
+                payment.fromAccount = transfer.fromAccount
+                payment.toAccount = transfer.toAccount
+                payment.transferMarks = transfer.marks
+                OwnTransfers.confirmed.formUnion(transfer.marks.split(separator: "\n").map(String.init))
+            }
             context.insert(payment)
             if let expense = repaid[item.externalID] {
                 payment.expense = expense

@@ -247,6 +247,34 @@ final class ScreenshotTests: XCTestCase {
         try save("32d-money-out-form", height: 1200, wait: 2, ExpenseFormView(gap: gap))
         BalanceGaps.shared.reset()
 
+        // Money moved between your own accounts: two that are recognised, and one that's only a guess.
+        for (index, amount) in ["250", "40"].enumerated() {
+            let moved = IncomingPayment(externalID: "own-\(index)", name: "", amount: d(amount),
+                                        date: .now.addingTimeInterval(-Double(index + 1) * 86_400),
+                                        accountName: "Savings", details: "")
+            moved.kindRaw = IncomingKind.transfer.rawValue
+            moved.isOwnTransfer = true
+            moved.fromAccount = index == 0 ? "First Bank" : "Second Bank"
+            moved.toAccount = index == 0 ? "Second Bank" : "First Bank"
+            context.insert(moved)
+        }
+        let left = Expense(amount: d("75"), date: .now, note: "Bank transaction", category: nil)
+        left.externalID = "own-out"
+        left.source = "bank"
+        left.needsReview = true
+        context.insert(left)
+        let guess = IncomingPayment(externalID: "own-guess", name: "Bank transaction", amount: d("75"), date: .now,
+                                    accountName: "Second Bank", details: "")
+        guess.outgoingID = "own-out"
+        guess.fromAccount = "First Bank"
+        context.insert(guess)
+        try context.save()
+        try save("32e-transfers", height: 2600, wait: 3, ExpensesView(showingAdd: .constant(false)))
+        let moved = try context.fetch(FetchDescriptor<IncomingPayment>()).filter(\.isOwnTransfer)
+        try save("32f-between-accounts", NavigationStack { OwnTransfersView(ids: Set(moved.map(\.persistentModelID))) })
+        context.delete(left)
+        context.delete(guess)
+
         BankReport.shared.update(transactions: [
             FetchedTransaction(id: "r1", date: .now, amount: d("3.27"), isDebit: true, counterparty: "Supermarket",
                                accountName: "Current account", isPending: true),
