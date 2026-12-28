@@ -125,17 +125,42 @@ enum Receipts {
 
     // MARK: Which payment is it for?
 
-    /// The payments a receipt most likely belongs to: the same amount around that day.
-    static func matches(total: Decimal?, date: Date?, text: String, in expenses: [Expense]) -> [Expense] {
+    private static func isNamed(_ expense: Expense, in words: Set<String>) -> Bool {
+        MerchantKey.tokens(expense.title).contains { words.contains($0) }
+    }
+
+    private static func words(_ text: String) -> Set<String> { Set(MerchantKey.tokens(text).filter { $0.count > 3 }) }
+
+    /// The one payment it has to be: the only one that fits, or the only one of that shop. Nil when
+    /// it could be another.
+    static func match(total: Decimal?, lines: [String], in expenses: [Expense], known: ReceiptBank.Known,
+                      now: Date = .now) -> Expense? {
+        let date = ReceiptText.date(in: lines, now: now)
+        let text = lines.joined(separator: " ")
+        let payment = ReceiptPayment(lines: lines)
+        let found = matches(total: total, date: date, text: text, in: expenses, payment: payment, known: known)
+        let named = found.filter { isNamed($0, in: words(text)) }
+        guard let best = named.count == 1 ? named.first : (found.count == 1 ? found.first : nil) else { return nil }
+        // Without a day on it, the same amount can be of any time.
+        guard date != nil else { return named.count == 1 && best.date > now.addingTimeInterval(-14 * 86_400) ? best : nil }
+        return named.count == 1 || payment.method != nil ? best : nil
+    }
+
+    /// The payments a receipt most likely belongs to: the same amount around that day, paid the same way.
+    static func matches(total: Decimal?, date: Date?, text: String, in expenses: [Expense],
+                        payment: ReceiptPayment = ReceiptPayment(), known: ReceiptBank.Known = ReceiptBank.Known()) -> [Expense] {
         guard let total else { return [] }
-        let words = Set(MerchantKey.tokens(text).filter { $0.count > 3 })
+        let words = Self.words(text)
+        let account = known.account(of: payment)
         func score(_ expense: Expense) -> Double {
             let days = date.map { abs(expense.date.timeIntervalSince($0)) / 86_400 } ?? 0
-            let isNamed = MerchantKey.tokens(expense.title).contains { words.contains($0) }
-            return days - (isNamed ? 5 : 0)
+            return days - (isNamed(expense, in: words) ? 5 : 0) - (account == expense.accountName ? 5 : 0)
         }
         return expenses.filter { expense in
             guard expense.money == total, expense.source != "refund", !expense.hasReceipt else { return false }
+            if payment.method == .card || account != nil, expense.isCash { return false }
+            if payment.method == .cash, account == nil, expense.source == "bank" { return false }
+            if let account, !expense.accountName.isEmpty, expense.accountName != account { return false }
             // The bank can book it a few days later.
             guard let date else { return true }
             let days = expense.date.timeIntervalSince(date) / 86_400

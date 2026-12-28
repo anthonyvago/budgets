@@ -309,7 +309,7 @@
 "Budget can't read this file" = "Budget kan dit bestand niet lezen";
 "Budget couldn't open your data" = "Budget kon je gegevens niet openen";
 "Budget couldn't read this receipt. Fill it in yourself below." = "Budget kon deze bon niet lezen. Vul het hieronder zelf in.";
-"Budget fills in the amount, shop, day and products." = "Budget vult het bedrag, de winkel, de dag en de producten in.";
+"Budget fills in the amount, shop, day and products. Did your bank already send it? Then it finds the payment." = "Budget vult het bedrag, de winkel, de dag en de producten in. Heeft je bank hem al gestuurd? Dan zoekt Budget de betaling erbij.";
 "Budget is locked" = "Budget is vergrendeld";
 "Budget keeps the \"Budget backup\" folder up to date by itself, a few seconds after every change. Only the part that changed is written: your settings, one year of periods or one month of payments. Once a week a full copy goes to Snapshots (the last 4 are kept)." = "Budget houdt de map \"Budget backup\" vanzelf bij, een paar seconden na elke wijziging. Alleen het deel dat veranderd is wordt opgeslagen: je instellingen, één jaar aan periodes of één maand aan betalingen. Eén keer per week gaat er een volledige kopie naar Snapshots (de laatste 4 blijven bewaard).";
 "Budget needs two full periods of your payments to suggest budgets. Get your bank's history under Settings → Shops and rules, or wait until you've used Budget a bit longer." = "Budget heeft twee volle periodes met betalingen nodig om budgetten voor te stellen. Haal je geschiedenis op bij je bank via Instellingen → Winkels en regels, of wacht tot je Budget wat langer gebruikt.";
@@ -577,6 +577,8 @@
 "For the automatic backup, choose the \"Budget backup\" folder or the folder it's in." = "Kies voor de automatische back-up de map \"Budget backup\" of de map waar die in staat.";
 "For which payment?" = "Voor welke betaling?";
 "Found (%lld)" = "Gevonden (%lld)";
+"Found at your bank" = "Gevonden bij je bank";
+"Found at your bank: %@" = "Gevonden bij je bank: %@";
 "Free" = "Vrij";
 "Free to spend per day" = "Vrij te besteden per dag";
 "Frequency" = "Hoe vaak";
@@ -631,6 +633,7 @@
 "How much do you have now?" = "Hoeveel heb je nu?";
 "How often" = "Hoe vaak";
 "How the payee shows up on your bank statement. The app uses it to recognise the payment. Left empty, it looks for the exact amount around the date (from € 100)." = "Hoe de ontvanger op je bankafschrift staat. De app herkent daarmee de betaling. Laat je het leeg, dan zoekt de app het precieze bedrag rond de datum (vanaf € 100).";
+"how you paid" = "hoe je betaalde";
 "http://100.x.x.x:8123 (optional)" = "http://100.x.x.x:8123 (niet verplicht)";
 "I pay a part too" = "Ik betaal zelf ook een deel";
 "Icon" = "Pictogram";
@@ -684,6 +687,7 @@
 "Insurance" = "Verzekeringen";
 "Interest a year (%)" = "Rente per jaar (%)";
 "Internet & TV" = "Internet en tv";
+"Is it one of these?" = "Is het een van deze?";
 "It costs you now" = "Het kost jou nu";
 "it couldn't be stored in the keychain (error %@)." = "hij kon niet in de sleutelhanger worden bewaard (fout %@).";
 "It counts as savings instead of spending." = "Het telt als sparen in plaats van als uitgave.";
@@ -854,6 +858,7 @@
 "No trips or projects" = "Geen reizen of projecten";
 "No uncertain shops" = "Geen onzekere winkels";
 "No, I'll check" = "Nee, ik kijk het na";
+"No, it's another payment" = "Nee, het is een andere betaling";
 "Nobody else sees your bank data: Budget talks to Enable Banking directly from this iPhone, with a key only you have." = "Niemand anders ziet je bankgegevens: Budget praat rechtstreeks vanaf deze iPhone met Enable Banking, met een sleutel die alleen jij hebt.";
 "None" = "Geen";
 "None of your other budgets has money left." = "In je andere budgetten is niets meer over.";
@@ -863,6 +868,7 @@
 "Not added" = "Niet toegevoegd";
 "Not all payments known" = "Niet alle betalingen bekend";
 "Not assigned" = "Niet verdeeld";
+"Not at your bank after %lld days. Did you pay cash or from another account?" = "Na %lld dagen nog niet bij je bank. Heb je contant betaald, of van een andere rekening?";
 "Not before payday" = "Niet voor je salaris";
 "not booked yet" = "nog niet geboekt";
 "Not booked yet" = "Nog niet geboekt";
@@ -873,6 +879,7 @@
 "Not counted: it's between your accounts" = "Telt niet mee: het is tussen je rekeningen";
 "Not enough" = "Niet genoeg";
 "Not everything was synced" = "Niet alles is gesynchroniseerd";
+"Not found at your bank yet" = "Nog niet gevonden bij je bank";
 "Not in my fixed costs, just skip it" = "Niet bij mijn vaste lasten, sla hem gewoon over";
 "Not in this list? Then your bank hasn't sent it yet. A card payment can take a few days to be booked. Until then you can add it yourself with +." = "Staat hij niet in deze lijst? Dan heeft je bank hem nog niet doorgestuurd. Het kan een paar dagen duren voor een pinbetaling geboekt is. Tot die tijd kun je hem zelf toevoegen met +.";
 "Not in Transactions" = "Niet in Transacties";
@@ -884,6 +891,7 @@
 "Not saved" = "Niet bewaard";
 "Not seen yet" = "Nog niet gezien";
 "Not selected" = "Niet geselecteerd";
+"Not sent by your bank yet. Budget looks for it at every sync." = "Nog niet door je bank gestuurd. Budget zoekt hem bij elke synchronisatie.";
 "Not set" = "Niet ingevuld";
 "Not spending" = "Geen uitgave";
 "Not spending (e.g. a transfer)" = "Geen uitgave (bijv. een overboeking)";
@@ -967,6 +975,8 @@
 "Paid by card? The payment from your bank takes its place later, and keeps the receipt." = "Met je pas betaald? De betaling van je bank neemt later zijn plek in en houdt de bon.";
 "Paid for a group? Link the money you get back, and only your own part counts." = "Voor een groep betaald? Koppel het geld dat je terugkrijgt, dan telt alleen jouw deel.";
 "Paid from" = "Betaald vanaf";
+"Paid from %@. Not sent by your bank yet; Budget looks for it at every sync." = "Betaald van %@. Nog niet door je bank gestuurd; Budget zoekt hem bij elke synchronisatie.";
+"Paid from an account ending in %@ that isn't linked, so Budget can't check it." = "Betaald van een rekening die eindigt op %@ en niet gekoppeld is. Budget kan hem dus niet controleren.";
 "Paid in cash" = "Contant betaald";
 "Paid in cash: it comes off your cash." = "Contant betaald: het gaat van je contante geld af.";
 "Paid off" = "Afbetaald";
@@ -1278,6 +1288,9 @@
 "the period before" = "de periode ervoor";
 "The private key couldn't be read: %@" = "De private key kon niet worden gelezen: %@";
 "The receipt says %@" = "Op de bon staat %@";
+"The receipt says %@, but this payment is from %@. Is it the right one?" = "Op de bon staat %@, maar deze betaling is van %@. Is het de goede?";
+"The receipt says you paid by card. Change it to Bank" = "Volgens de bon heb je gepind. Zet hem op Bank";
+"The receipt says you paid cash. Change it to Cash" = "Volgens de bon heb je contant betaald. Zet hem op Contant";
 "The refund lowers what you spent in this category." = "Het geld dat je terugkreeg verlaagt wat je in deze categorie uitgaf.";
 "the shop" = "de winkel";
 "The spending history couldn't be saved: %@" = "De uitgavengeschiedenis kon niet worden bewaard: %@";
@@ -1296,6 +1309,7 @@
 "These count in the period they fall in." = "Deze tellen mee in de periode waarin ze vallen.";
 "These match fixed costs you already have, so they're not ticked. Tick one only if it's really a separate cost." = "Deze lijken op vaste lasten die je al hebt en zijn daarom niet aangevinkt. Vink er alleen een aan als het echt een aparte last is.";
 "These payments don't show up under To check. A much higher amount than usual still does." = "Deze betalingen komen niet bij Nakijken. Een veel hoger bedrag dan normaal nog wel.";
+"They cost the same. Tap one to add the receipt to it, so it isn't counted twice." = "Ze hebben hetzelfde bedrag. Tik op een betaling om de bon erbij te zetten, dan telt hij niet dubbel.";
 "They count in their own categories too. Swipe to leave one out here." = "Ze tellen ook mee in hun eigen categorie. Veeg om er hier een niet te laten meetellen.";
 "They keep the categories shown. %lld have no category." = "Ze houden de categorie die er staat. %lld hebben geen categorie.";
 "This amount is for" = "Dit bedrag geldt voor";
@@ -1315,6 +1329,7 @@
 "this merchant" = "deze winkel";
 "This one and all later ones" = "Deze en alle latere";
 "This payment" = "Deze betaling";
+"This payment was already in Budget. The receipt goes with it." = "Deze betaling stond al in Budget. De bon komt erbij.";
 "This period" = "Deze periode";
 "This period on its own" = "Deze periode op zichzelf";
 "This takes about two minutes. You'll set:" = "Dit duurt ongeveer twee minuten. Je stelt in:";
@@ -1495,6 +1510,7 @@
 "Your bank didn't send this payment." = "Je bank heeft deze betaling niet doorgestuurd.";
 "Your bank hasn't booked it yet. Once it does, this becomes that payment, with your name and category." = "Je bank heeft hem nog niet geboekt. Zodra dat gebeurt, wordt dit die betaling, met jouw naam en categorie.";
 "Your bank sends this payment by itself. If you add it now, the bank's payment takes its place later and keeps your category and receipt." = "Je bank stuurt deze betaling vanzelf. Voeg je hem nu al toe, dan neemt de betaling van de bank later zijn plek in, met jouw categorie en bon.";
+"Your bank sent the same amount: %@. Is it this one? Then delete this payment." = "Je bank stuurde hetzelfde bedrag: %@. Is het deze? Verwijder dan deze betaling.";
 "Your bank's login opens in Safari. After you approve access, you're sent back to Budget." = "De inlog van je bank opent in Safari. Nadat je toestemming geeft, kom je terug in Budget.";
 "Your banks" = "Je banken";
 "Your budgets" = "Je budgetten";

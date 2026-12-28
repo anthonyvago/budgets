@@ -203,11 +203,7 @@ struct ExpensesView: View {
 
                 if !isSearching, !filter.isOn, !isSelecting {
                     Section {
-                        NavigationLink {
-                            ReceiptsView()
-                        } label: {
-                            Label("Receipts", systemImage: "doc.text.image")
-                        }
+                        ReceiptsLink()
                     }
                 }
 

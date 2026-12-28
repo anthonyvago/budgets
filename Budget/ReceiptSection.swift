@@ -15,6 +15,10 @@ struct ReceiptSection: View {
     var filledIn: [String]?
     /// Which categories the products are in.
     var productsText = ""
+    /// Whether your bank has this payment too.
+    var check: ReceiptBank.Check?
+    /// Changes cash to bank or back, as the receipt says.
+    var onFixMethod: (() -> Void)?
     /// Takes the total over as the amount (not for a payment from the bank).
     var onUseTotal: ((Decimal) -> Void)?
     let onAdd: (ReceiptSource) -> Void
@@ -44,6 +48,7 @@ struct ReceiptSection: View {
                 if let total = ReceiptText.total(in: lines), let amount {
                     totalRow(total, amount: amount)
                 }
+                if let check, !isReading { checkRow(check) }
                 if amount != nil, !drafts.items.isEmpty {
                     Button(action: onDivide) {
                         HStack {
@@ -91,7 +96,7 @@ struct ReceiptSection: View {
                     Text(ReceiptSource.best == .photos ? "Choose a photo of the receipt" : "Scan the receipt")
                         .font(.headline)
                         .foregroundStyle(Color.primary)
-                    Text("Budget fills in the amount, shop, day and products.")
+                    Text("Budget fills in the amount, shop, day and products. Did your bank already send it? Then it finds the payment.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -218,6 +223,19 @@ struct ReceiptSection: View {
             Label("The receipt says \(total.asCurrency)", systemImage: "exclamationmark.circle")
                 .font(.subheadline)
                 .foregroundStyle(.orange)
+        }
+    }
+
+    @ViewBuilder
+    private func checkRow(_ check: ReceiptBank.Check) -> some View {
+        if check == .saysCard || check == .saysCash, let onFixMethod {
+            Button(action: onFixMethod) {
+                Label(check.text, systemImage: "arrow.left.arrow.right")
+            }
+        } else {
+            Label(check.text, systemImage: check.icon)
+                .font(.subheadline)
+                .foregroundStyle(check.color)
         }
     }
 

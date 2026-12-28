@@ -14,6 +14,8 @@ struct ReceiptsView: View {
     @State private var editing: Expense?
     @State private var source: ReceiptSource?
     @State private var incoming: ReceiptInbox.Item?
+    /// Not found at your bank (yet).
+    @State private var open: [ReceiptBank.Open] = []
 
     private struct Month: Identifiable {
         let id: Date
@@ -40,6 +42,9 @@ struct ReceiptsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
+                if searchText.isEmpty, !open.isEmpty {
+                    openSection
+                }
                 if searchText.isEmpty, !inTime.isEmpty {
                     inTimeSection
                 }
@@ -91,14 +96,52 @@ struct ReceiptsView: View {
                 incoming = ReceiptInbox.Item(images: images)
             }
         }
-        .sheet(item: $incoming) { item in
+        .task(id: BankReport.shared.updatedAt) { check() }
+        .sheet(item: $incoming, onDismiss: check) { item in
             ReceiptMatchView(images: item.images)
         }
         .fullScreenCover(item: $viewing) { expense in
             SavedReceiptViewer(expense: expense)
         }
-        .sheet(item: $editing) { expense in
+        .sheet(item: $editing, onDismiss: check) { expense in
             ExpenseFormView(expense: expense)
+        }
+    }
+
+    private func check() { open = ReceiptBank.open(context: context) }
+
+    private var openSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Not found at your bank yet")
+                .font(.headline)
+            VStack(spacing: 0) {
+                ForEach(open) { item in
+                    Button {
+                        editing = item.expense
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(item.expense.title)
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(item.expense.money.asCurrency)
+                                    .monospacedDigit()
+                            }
+                            Label(item.check.text, systemImage: item.check.icon)
+                                .font(.caption)
+                                .foregroundStyle(item.check.color)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if item.id != open.last?.id { Divider() }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 
@@ -180,6 +223,25 @@ struct ReceiptsView: View {
     }
 }
 
+/// The way to your receipts, with how many you should look at.
+struct ReceiptsLink: View {
+    @Environment(\.modelContext) private var context
+    @State private var problems = 0
+
+    var body: some View {
+        NavigationLink {
+            ReceiptsView()
+        } label: {
+            Label("Receipts", systemImage: "doc.text.image")
+        }
+        .badge(problems)
+        .task(id: BankReport.shared.updatedAt) { count() }
+        .onAppear(perform: count)
+    }
+
+    private func count() { problems = ReceiptBank.open(context: context).filter(\.check.isProblem).count }
+}
+
 /// A receipt without a payment: Budget reads it and shows which payment it's probably for.
 struct ReceiptMatchView: View {
     let images: [UIImage]
@@ -191,6 +253,7 @@ struct ReceiptMatchView: View {
     @State private var isReading = true
     @State private var searchText = ""
     @State private var viewing: ReceiptDraft?
+    @State private var known = ReceiptBank.Known()
     /// It isn't in the app yet.
     @State private var makesNew = false
 
@@ -201,7 +264,7 @@ struct ReceiptMatchView: View {
 
     var body: some View {
         if makesNew {
-            ExpenseFormView(receipts: drafts)
+            ExpenseFormView(receipts: drafts, findsPayment: false)
         } else {
             NavigationStack { list }
         }
@@ -211,7 +274,8 @@ struct ReceiptMatchView: View {
         let lines = drafts.lines
         let total = ReceiptText.total(in: lines)
         let likely = isReading || !searchText.isEmpty ? [] : Array(Receipts.matches(
-            total: total, date: ReceiptText.date(in: lines), text: lines.joined(separator: " "), in: expenses).prefix(5))
+            total: total, date: ReceiptText.date(in: lines), text: lines.joined(separator: " "), in: expenses,
+            payment: ReceiptPayment(lines: lines), known: known).prefix(5))
         let ids = Set(likely.map(\.persistentModelID))
         let others = expenses.lazy
             .filter { $0.source != "refund" && $0.money > 0 && !ids.contains($0.persistentModelID) && $0.matches(searchText) }
@@ -287,6 +351,7 @@ struct ReceiptMatchView: View {
             ReceiptViewer(drafts: $drafts, title: L("Receipt"), current: draft.id)
         }
         .task {
+            known = ReceiptBank.known(context: context)
             guard isReading else { return }
             for image in images.prefix(Receipts.maxPages) {
                 if let draft = await ReceiptImage.draft(from: image) { drafts.append(draft) }
