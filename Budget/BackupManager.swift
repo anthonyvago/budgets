@@ -250,6 +250,8 @@ struct ReceiptBackup: Codable {
 struct ExpensePartBackup: Codable {
     var categoryID: String?
     var amount: Decimal
+    /// The products on the receipt that are in it (from 1.26).
+    var receiptItems: String?
 }
 
 struct CashBackup: Codable {
@@ -373,7 +375,8 @@ enum BackupManager {
         var expenseItems: [ExpenseBackup] = []
         for expense in expenses {
             let parts = expense.sortedParts.map {
-                ExpensePartBackup(categoryID: categoryID(of: $0.category), amount: $0.money)
+                ExpensePartBackup(categoryID: categoryID(of: $0.category), amount: $0.money,
+                                  receiptItems: $0.receiptItems.isEmpty ? nil : $0.receiptItems)
             }
             let also = expense.alsoCounted.compactMap { categoryID(of: $0) }
             let receipts = Receipts.pages(of: expense).map {
@@ -598,6 +601,7 @@ enum BackupManager {
             expense.category = categoryFor(item.categoryID)
             for (index, part) in (item.parts ?? []).enumerated() {
                 let model = ExpensePart(amount: part.amount, sortOrder: index)
+                model.receiptItems = part.receiptItems ?? ""
                 context.insert(model)
                 model.expense = expense
                 model.category = categoryFor(part.categoryID)

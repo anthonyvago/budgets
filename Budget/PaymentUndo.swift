@@ -23,7 +23,7 @@ struct DeletedPayment {
     private let splitOthers: Int
     private let splitIncludesMe: Bool
     private let category: BudgetCategory?
-    private let parts: [(category: BudgetCategory, amount: Decimal)]
+    private let parts: [(category: BudgetCategory, amount: Decimal, items: String)]
     private let also: [BudgetCategory]
     private let repaymentIDs: [String]
 
@@ -47,7 +47,7 @@ struct DeletedPayment {
         splitOthers = expense.splitOthers
         splitIncludesMe = expense.splitIncludesMe
         category = expense.category
-        parts = expense.sortedParts.compactMap { part in part.category.map { ($0, part.money) } }
+        parts = expense.sortedParts.compactMap { part in part.category.map { ($0, part.money, part.receiptItems) } }
         also = expense.alsoCounted
         repaymentIDs = expense.isShared ? IncomingPayments.repayments(of: expense, context: context).map(\.externalID) : []
     }
@@ -74,7 +74,9 @@ struct DeletedPayment {
         // A category you deleted in the meantime is left out.
         expense.category = category.flatMap { $0.modelContext == nil ? nil : $0 }
         let left = parts.filter { $0.category.modelContext != nil }
-        if !left.isEmpty { expense.setParts(left, context: context) }
+        if !left.isEmpty { 
+            expense.setParts(left.map { ($0.category, $0.amount) }, receiptItems: left.map(\.items), context: context)
+        }
         let others = also.filter { $0.modelContext != nil }
         if !others.isEmpty { expense.setAlso(others) }
         if !repaymentIDs.isEmpty {

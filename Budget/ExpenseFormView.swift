@@ -39,6 +39,11 @@ struct ExpenseFormView: View {
     @State private var receiptSource: ReceiptSource?
     @State private var viewing: ReceiptDraft?
     @State private var dividing = false
+    /// What a receipt filled in for you.
+    @State private var filledIn: [String]?
+    /// You chose the category yourself, so a receipt doesn't change it.
+    @State private var didChooseCategory = false
+    @State private var hasBank = false
     @State private var confirmDelete = false
     @State private var addingCategory = false
     @State private var paymentMethod: String
@@ -67,7 +72,8 @@ struct ExpenseFormView: View {
             && (expense?.namedByYou == true || MerchantKey.make(expense?.note ?? "").isEmpty)
         _selectedCategory = State(initialValue: expense?.category)
         _parts = State(initialValue: (expense?.sortedParts ?? []).map {
-            PartDraft(category: $0.category, amountText: $0.money.editableAmount)
+            PartDraft(category: $0.category, amountText: $0.money.editableAmount,
+                      items: Set($0.receiptItems.split(separator: "\n").map(String.init)))
         })
         _also = State(initialValue: expense?.alsoCounted ?? [])
         _subName = State(initialValue: expense?.shownSub ?? "")
@@ -78,6 +84,8 @@ struct ExpenseFormView: View {
     }
 
     private var isEditing: Bool { expense != nil }
+    /// One you add yourself, from nothing.
+    private var isNew: Bool { !isEditing && gap == nil }
 
     /// Without the categories that were for another period only, unless this payment has them.
     private var choices: [BudgetCategory] {
@@ -98,10 +106,14 @@ struct ExpenseFormView: View {
                 if isFromBank {
                     bankDetailsSection
                 } else {
+                    if isNew {
+                        methodSection
+                        receiptSection
+                    }
+                    amountSection
                     if !isEditing, !quickPayments.isEmpty, amountText.isEmpty {
                         quickSection
                     }
-                    amountSection
                 }
 
                 // Category
@@ -129,12 +141,7 @@ struct ExpenseFormView: View {
                     sharedSection(expense)
                 }
 
-                ReceiptSection(drafts: $receipts, until: $receiptUntil, amount: amount, isReading: readingCount > 0,
-                               onUseTotal: isFromBank ? nil : { amountText = $0.editableAmount },
-                               onAdd: { source in
-                                   Keyboard.dismiss()
-                                   receiptSource = source
-                               }, onOpen: { viewing = $0 }, onDivide: { dividing = true })
+                if !isNew { receiptSection }
 
                 if isEditing {
                     Section {
@@ -191,8 +198,8 @@ struct ExpenseFormView: View {
                 ReceiptViewer(drafts: $receipts, title: receiptTitle, current: draft.id)
             }
             .sheet(isPresented: $dividing) {
-                ReceiptItemsView(items: ReceiptText.items(in: receipts.lines), total: amount ?? 0, main: selectedCategory,
-                                 categories: choices, onAdd: addPart)
+                ReceiptItemsView(items: receipts.items, total: amount ?? 0, main: selectedCategory, categories: choices,
+                                 drafts: parts, onDone: divide)
             }
             .task {
                 if !isEditing {
@@ -202,7 +209,7 @@ struct ExpenseFormView: View {
                 if !isEditing, gap == nil {
                     // With a bank connected, bank payments come in by themselves: what you add yourself
                     // is usually cash (when you have cash). Without a bank, it's usually a bank payment.
-                    let hasBank = ((try? context.fetch(FetchDescriptor<BankConnection>())) ?? []).contains(where: \.isValid)
+                    hasBank = ((try? context.fetch(FetchDescriptor<BankConnection>())) ?? []).contains(where: \.isValid)
                     paymentMethod = hasBank && (cashOnHand ?? 0) > 0 ? "cash" : "bank"
                 }
                 if selectedCategory == nil {
@@ -349,20 +356,59 @@ struct ExpenseFormView: View {
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .focused($amountFocused)
                     .minimumScaleFactor(0.5)
-                if !isEditing, ReceiptSource.best != .photos {
-                    Button {
-                        Keyboard.dismiss()
-                        receiptSource = .best
-                    } label: {
-                        Image(systemName: "doc.text.viewfinder")
-                            .font(.title2)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Scan a receipt")
-                }
             }
             .padding(.vertical, 4)
+        } header: {
+            if isNew {
+                Text(receipts.isEmpty ? "Or fill it in yourself" : "Amount")
+            }
         }
+    }
+
+    /// Cash or bank: the first thing to say about a payment you add yourself.
+    private var methodSection: some View {
+        Section {
+            methodPicker
+        } header: {
+            Text("How did you pay?")
+        } footer: {
+            if paymentMethod == "cash" {
+                cashText
+            } else if hasBank {
+                Text("Your bank sends this payment by itself. If you add it now, the bank's payment takes its place later and keeps your category and receipt.")
+            }
+        }
+    }
+
+    private var methodPicker: some View {
+        Picker("Paid with", selection: $paymentMethod) {
+            Text("Cash").tag("cash")
+            Text("Bank").tag("bank")
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private var cashText: Text {
+        if let cashOnHand { return Text("Comes off your cash (\(cashOnHand.asCurrency) now).") }
+        return Text("Comes off your cash.")
+    }
+
+    private var receiptSection: some View {
+        ReceiptSection(drafts: $receipts, until: $receiptUntil, amount: amount, isReading: readingCount > 0,
+                       isProminent: isNew, filledIn: filledIn, productsText: productsText,
+                       onUseTotal: isFromBank ? nil : { amountText = $0.editableAmount },
+                       onAdd: { source in
+                           Keyboard.dismiss()
+                           receiptSource = source
+                       }, onOpen: { viewing = $0 }, onDivide: { dividing = true })
+    }
+
+    /// "8, all in Groceries" or "8, in 3 categories".
+    private var productsText: String {
+        let count = receipts.items.count
+        let others = parts.filter { !$0.items.isEmpty }.count
+        if others > 0 { return L("\(count), in \(others + 1) categories") }
+        return selectedCategory.map { L("\(count), all in \($0.name)") } ?? String(count)
     }
 
     /// The same payment again: one tap fills everything in.
@@ -393,33 +439,58 @@ struct ExpenseFormView: View {
                 added.append(draft)
             }
             readingCount -= 1
-            if !isEditing { fillIn(from: added.lines) }
+            if !isEditing, !added.isEmpty { fillIn(from: added.lines) }
         }
     }
 
     /// What you didn't fill in yourself: the total, the day and the shop.
     private func fillIn(from lines: [String]) {
+        var found: [String] = []
+        defer {
+            // A second page can add to it, but doesn't take it back.
+            withAnimation(.budgetChange) {
+                filledIn = (filledIn ?? []) + found.filter { filledIn?.contains($0) != true }
+            }
+            if !found.isEmpty { Haptics.success() }
+        }
         if amount == nil, let total = ReceiptText.total(in: lines) {
             amountText = total.editableAmount
             amountFocused = false
-            Haptics.success()
+            found.append(L("the amount"))
         }
         guard gap == nil else { return }
+        if note.isEmpty, let shop = ReceiptText.shop(in: lines) {
+            note = shop
+            found.append(L("the shop"))
+            if !didChooseCategory, let category = usualCategory(for: shop) { selectedCategory = category }
+        }
         if Calendar.current.isDateInToday(date), let day = ReceiptText.date(in: lines), !Calendar.current.isDateInToday(day),
            day > Date.now.addingTimeInterval(-60 * 86_400) {
             date = day
+            found.append(L("the day"))
         }
-        if note.isEmpty, let shop = ReceiptText.shop(in: lines) { note = shop }
+        let products = receipts.items.count
+        if products > 0 { found.append(products == 1 ? L("1 product") : L("\(products) products")) }
     }
 
-    /// Something on the receipt goes to another category.
-    private func addPart(_ category: BudgetCategory, _ part: Decimal) {
-        parts.removeAll(where: \.isEmpty)
-        also.removeAll { $0.persistentModelID == category.persistentModelID }
-        if let index = parts.firstIndex(where: { $0.category?.persistentModelID == category.persistentModelID }) {
-            parts[index].amountText = ((parts[index].amount ?? 0) + part).editableAmount
-        } else {
-            parts.append(PartDraft(category: category, amountText: part.editableAmount))
+    /// The category you use for this shop, or what kind of shop it is.
+    private func usualCategory(for shop: String) -> BudgetCategory? {
+        let key = MerchantKey.make(shop)
+        let earlier = ((try? context.fetch(FetchDescriptor<Expense>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? [])
+            .first { !$0.needsReview && $0.category != nil && !key.isEmpty && MerchantKey.make($0.note) == key }?.category
+        let rules = (try? context.fetch(FetchDescriptor<CategoryRule>())) ?? []
+        let found = earlier ?? AutoCategory.suggest(for: shop, amount: amount, in: choices, rules: rules)
+        return found.flatMap { category in choices.first { $0 === category } }
+    }
+
+    /// The categories you chose for the products on the receipt.
+    private func divide(_ main: BudgetCategory, _ drafts: [PartDraft]) {
+        withAnimation(.budgetChange) {
+            selectedCategory = main
+            didChooseCategory = true
+            parts = drafts
+            let taken = Set(([main] + drafts.compactMap(\.category)).map(\.persistentModelID))
+            also.removeAll { taken.contains($0.persistentModelID) }
         }
         Haptics.success()
     }
@@ -455,14 +526,10 @@ struct ExpenseFormView: View {
                 DatePicker("Date", selection: $date, displayedComponents: .date)
                     .labelsHidden()
             }
-            if gap == nil {
+            if isEditing {
                 HStack(spacing: 12) {
                     fieldIcon(paymentMethod == "cash" ? "banknote" : "creditcard")
-                    Picker("Paid with", selection: $paymentMethod) {
-                        Text("Bank").tag("bank")
-                        Text("Cash").tag("cash")
-                    }
-                    .pickerStyle(.segmented)
+                    methodPicker
                 }
             }
         } header: {
@@ -470,12 +537,8 @@ struct ExpenseFormView: View {
         } footer: {
             if gap != nil {
                 Text("Your bank hasn't booked it yet. Once it does, this becomes that payment, with your name and category.")
-            } else if paymentMethod == "cash" {
-                if let cashOnHand {
-                    Text("Comes off your cash (\(cashOnHand.asCurrency) now).")
-                } else {
-                    Text("Comes off your cash.")
-                }
+            } else if isEditing, paymentMethod == "cash" {
+                cashText
             }
         }
     }
@@ -494,6 +557,9 @@ struct ExpenseFormView: View {
         let isSelected = selectedCategory?.persistentModelID == category.persistentModelID
         return Button {
             selectedCategory = category
+            didChooseCategory = true
+            // Products you gave this category are in the main one now.
+            parts.removeAll { $0.category === category && !$0.items.isEmpty }
             Haptics.selection()
         } label: {
             VStack(spacing: 6) {
@@ -570,10 +636,12 @@ struct ExpenseFormView: View {
         guard let amount, let selectedCategory else { return }
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let newParts = parts.compactMap { draft -> (category: BudgetCategory, amount: Decimal)? in
+        let filled = parts.filter { $0.category != nil && $0.amount != nil }
+        let newParts = filled.compactMap { draft -> (category: BudgetCategory, amount: Decimal)? in
             guard let category = draft.category, let amount = draft.amount else { return nil }
             return (category, amount)
         }
+        let products = filled.map { $0.items.sorted().joined(separator: "\n") }
 
         // Not the ones that are its own category or a part now.
         let taken = Set(([selectedCategory] + newParts.map { $0.category }).map(\.persistentModelID))
@@ -587,7 +655,7 @@ struct ExpenseFormView: View {
                 expense.setAlso(newAlso)
             }
             if !newParts.isEmpty || expense.hasParts {
-                expense.setParts(newParts, context: context)
+                expense.setParts(newParts, receiptItems: products, context: context)
             }
             if isFromBank, expense.category?.persistentModelID != selectedCategory.persistentModelID {
                 offer = PaymentActions.ruleOffer(for: expense, category: selectedCategory, context: context)
@@ -615,7 +683,7 @@ struct ExpenseFormView: View {
             context.insert(newExpense)
             newExpense.category = selectedCategory
             if !newParts.isEmpty {
-                newExpense.setParts(newParts, context: context)
+                newExpense.setParts(newParts, receiptItems: products, context: context)
             }
             if !newAlso.isEmpty {
                 newExpense.setAlso(newAlso)

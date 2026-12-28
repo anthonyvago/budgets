@@ -113,11 +113,14 @@
 "%lld people paid back" = "%lld personen terugbetaald";
 "%lld percent" = "%lld procent";
 "%lld periods" = "%lld periodes";
+"%lld products" = "%lld producten";
 "%lld selected · " = "%lld geselecteerd · ";
 "%lld transactions" = "%lld transacties";
 "%lld transactions were already imported and are hidden." = "%lld transacties waren al geïmporteerd en zijn verborgen.";
 "%lld uncertain payments" = "%lld onzekere betalingen";
 "%lld × %@ weekly" = "%lld × %@ per week";
+"%lld, all in %@" = "%lld, alles in %@";
+"%lld, in %lld categories" = "%lld, in %lld categorieën";
 "%lld× in 6 months · last %@" = "%lld× in 6 maanden · laatst %@";
 "%lld× · last %@" = "%lld× · laatst %@";
 "+ %@ uncertain" = "+ %@ onzeker";
@@ -149,6 +152,7 @@
 "1 period" = "1 periode";
 "1 person" = "1 persoon";
 "1 person paid back" = "1 persoon terugbetaald";
+"1 product" = "1 product";
 "1 uncertain payment" = "1 onzekere betaling";
 "1 year" = "1 jaar";
 "2 years" = "2 jaar";
@@ -304,6 +308,8 @@
 "Budget can't reach Home Assistant. Check the address, that your iPhone is on your Wi-Fi, and that Budget may use the local network (iPhone Settings → Privacy & Security → Local Network)." = "Budget kan Home Assistant niet bereiken. Controleer het adres, of je iPhone op je wifi zit, en of Budget het lokale netwerk mag gebruiken (iPhone-instellingen → Privacy en beveiliging → Lokaal netwerk).";
 "Budget can't read this file" = "Budget kan dit bestand niet lezen";
 "Budget couldn't open your data" = "Budget kon je gegevens niet openen";
+"Budget couldn't read this receipt. Fill it in yourself below." = "Budget kon deze bon niet lezen. Vul het hieronder zelf in.";
+"Budget fills in the amount, shop, day and products." = "Budget vult het bedrag, de winkel, de dag en de producten in.";
 "Budget is locked" = "Budget is vergrendeld";
 "Budget keeps the \"Budget backup\" folder up to date by itself, a few seconds after every change. Only the part that changed is written: your settings, one year of periods or one month of payments. Once a week a full copy goes to Snapshots (the last 4 are kept)." = "Budget houdt de map \"Budget backup\" vanzelf bij, een paar seconden na elke wijziging. Alleen het deel dat veranderd is wordt opgeslagen: je instellingen, één jaar aan periodes of één maand aan betalingen. Eén keer per week gaat er een volledige kopie naar Snapshots (de laatste 4 blijven bewaard).";
 "Budget needs two full periods of your payments to suggest budgets. Get your bank's history under Settings → Shops and rules, or wait until you've used Budget a bit longer." = "Budget heeft twee volle periodes met betalingen nodig om budgetten voor te stellen. Haal je geschiedenis op bij je bank via Instellingen → Winkels en regels, of wacht tot je Budget wat langer gebruikt.";
@@ -360,13 +366,13 @@
 "Choose a folder" = "Kies een map";
 "Choose a folder for the automatic backup first." = "Kies eerst een map voor de automatische back-up.";
 "Choose a payment" = "Kies een betaling";
+"Choose a photo of the receipt" = "Kies een foto van de bon";
 "Choose another folder" = "Een andere map kiezen";
 "Choose any payment from your bank and add it as a fixed cost." = "Kies een betaling van je bank en voeg hem toe als vaste last.";
 "Choose photos" = "Kies foto's";
 "Choose the .pem file" = "Kies het .pem-bestand";
 "Choose them below" = "Kies ze hieronder";
 "Choose to link accounts, pick your bank (Revolut may be under Lithuania) and log in." = "Kies voor het koppelen van rekeningen, kies je bank (Revolut kan onder Litouwen staan) en log in.";
-"Choose what goes together" = "Kies wat bij elkaar hoort";
 "Clear filter" = "Filter wissen";
 "Close" = "Sluit";
 "Close Budget (swipe it away) and open it again to see the new language." = "Sluit Budget (veeg het weg) en open het opnieuw om de nieuwe taal te zien.";
@@ -499,6 +505,7 @@
 "Everyone paid back" = "Iedereen heeft terugbetaald";
 "Everything" = "Alles";
 "Everything has a category" = "Alles heeft een categorie";
+"Everything in" = "Alles in";
 "Everything is up to date" = "Alles is bijgewerkt";
 "Everything matches your bank." = "Alles klopt met je bank.";
 "Everything that comes in and goes out" = "Alles wat erbij komt en eraf gaat";
@@ -515,6 +522,7 @@
 "Extra income" = "Extra inkomen";
 "Extra income still to come" = "Extra inkomen dat nog komt";
 "Family & people" = "Familie en mensen";
+"Fastest: with the receipt" = "Het snelst: met de bon";
 "File or PDF" = "Bestand of PDF";
 "Files updated last time" = "Laatst bijgewerkte bestanden";
 "Fill in my money" = "Mijn geld invullen";
@@ -618,6 +626,7 @@
 "Home Assistant said: %@." = "Home Assistant meldde: %@.";
 "House" = "Huis";
 "How did last period go?" = "Hoe ging de vorige periode?";
+"How did you pay?" = "Hoe heb je betaald?";
 "How it works" = "Zo werkt het";
 "How much do you have now?" = "Hoeveel heb je nu?";
 "How often" = "Hoe vaak";
@@ -907,7 +916,6 @@
 "on " = "op ";
 "On every payday you get a short check-in to confirm your income and fixed costs." = "Op elke salarisdag krijg je een korte controle van je inkomen en vaste lasten.";
 "On the day" = "Op de dag zelf";
-"On the receipt" = "Op de bon";
 "on the same day last period" = "op dezelfde dag vorige periode";
 "On the screen" = "Op het scherm";
 "on track for" = "op weg naar";
@@ -915,6 +923,7 @@
 "One of my fixed costs" = "Een van mijn vaste lasten";
 "One-time category" = "Eenmalige categorie";
 "Only added to this period." = "Komt alleen in deze periode.";
+"Only choose a category for the products that belong somewhere else." = "Kies alleen een categorie voor producten die ergens anders horen.";
 "Only counted in the period in which it's charged, based on the date above." = "Telt alleen mee in de periode waarin het wordt afgeschreven, gerekend vanaf de datum hierboven.";
 "Only for this period. Your usual budgets stay the same." = "Alleen voor deze periode. Je gewone budgetten blijven hetzelfde.";
 "Only if logging in doesn't work. Budget uses the token once and doesn't keep it." = "Alleen als inloggen niet werkt. Budget gebruikt het token één keer en bewaart het niet.";
@@ -940,6 +949,7 @@
 "Optional. Shows where the money in this category goes. The budget stays for the whole category." = "Niet verplicht. Laat zien waar het geld in deze categorie heen gaat. Het budget blijft voor de hele categorie.";
 "Optional. With the number of people, Budget shows how many still have to pay and recognises their payments. It's fine if someone pays a different amount." = "Niet verplicht. Met het aantal mensen laat Budget zien hoeveel er nog moeten betalen en herkent het hun betalingen. Het geeft niet als iemand een ander bedrag betaalt.";
 "Optionally your bank, to import fixed costs and transactions" = "Als je wilt je bank, om vaste lasten en transacties te importeren";
+"Or fill it in yourself" = "Of vul het zelf in";
 "Orange: uncertain payments, counted once you settle them. Dashed line: this period's budget." = "Oranje: onzekere betalingen, die meetellen zodra je ze nakijkt. Stippellijn: het budget van deze periode.";
 "Other" = "Overig";
 "other categories" = "andere categorieën";
@@ -1001,6 +1011,7 @@
 "Pets & animals" = "Dieren";
 "pharmacy, drugstore or care" = "apotheek, drogist of verzorging";
 "Phone" = "Telefoon";
+"Photo, file or paste" = "Foto, bestand of plakken";
 "Pick a folder in iCloud Drive, for example iCloud Drive itself. Budget makes a \"Budget backup\" folder in it and keeps it up to date: a few seconds after every change, only the part that changed is written." = "Kies een map in iCloud Drive, bijvoorbeeld iCloud Drive zelf. Budget maakt daarin een map \"Budget backup\" en houdt die bij: een paar seconden na elke wijziging, en alleen het deel dat veranderd is.";
 "Plan" = "Plan";
 "Plan for the next period" = "Plan voor de volgende periode";
@@ -1024,10 +1035,13 @@
 "Probably for this" = "Waarschijnlijk hiervoor";
 "Probably paid (its usual date has passed)" = "Waarschijnlijk betaald (de gebruikelijke datum is voorbij)";
 "Probably this one" = "Waarschijnlijk deze";
+"Products" = "Producten";
+"Products on the receipt" = "Producten op de bon";
 "Put money aside" = "Geld opzij zetten";
 "Quarterly" = "Per kwartaal";
 "Quarterly, due this period" = "Per kwartaal, deze periode";
 "Quarterly, spread" = "Per kwartaal, verdeeld";
+"Read from the receipt: %@. Is it right?" = "Van de bon gelezen: %@. Klopt het?";
 "Reading the receipt…" = "Bon lezen…";
 "Receipt" = "Bon";
 "Receipt (optional)" = "Bon (niet verplicht)";
@@ -1090,9 +1104,9 @@
 "Savings goal" = "Spaardoel";
 "Savings goals" = "Spaardoelen";
 "Scan" = "Scannen";
-"Scan a receipt" = "Bon scannen";
 "Scan one, and Budget finds the payment it belongs to." = "Scan er een, en Budget zoekt de betaling die erbij hoort.";
 "Scan receipt" = "Bon scannen";
+"Scan the receipt" = "Scan de bon";
 "Search all %lld icons" = "Zoek in alle %lld pictogrammen";
 "Search all icons" = "Zoek in alle pictogrammen";
 "Search banks" = "Zoek een bank";
@@ -1163,9 +1177,7 @@
 "Spent %@ – %@ per period" = "%@ – %@ uitgegeven per periode";
 "Spent per period" = "Uitgegeven per periode";
 "Spent so far" = "Tot nu toe uitgegeven";
-"Split by what's on the receipt" = "Verdeel op basis van de bon";
 "Split over more categories" = "Over meer categorieën splitsen";
-"Split the receipt" = "Bon verdelen";
 "Sport" = "Sport";
 "sports" = "sport";
 "Spread evenly" = "Gelijk verdelen";
@@ -1228,6 +1240,7 @@
 "That's the whole amount or more. Leave something for %@, or pick another one above." = "Dat is het hele bedrag of meer. Laat iets over voor %@, of kies hierboven een andere.";
 "The access to %@ ends %@. Connect it again to keep getting your payments." = "De toegang tot %@ stopt %@. Koppel de bank opnieuw om je betalingen te blijven krijgen.";
 "The address you open Home Assistant with at home, with its port (usually 8123). homeassistant.local works in most homes. If it doesn't, use its IP address, like http://192.168.1.10:8123 (in Home Assistant: Settings → System → Network). The first time, allow Budget to find devices on your local network." = "Het adres waarmee je thuis Home Assistant opent, met de poort (meestal 8123). homeassistant.local werkt in de meeste huizen. Werkt het niet, gebruik dan het IP-adres, zoals http://192.168.1.10:8123 (in Home Assistant: Instellingen → Systeem → Netwerk). Sta de eerste keer toe dat Budget apparaten in je lokale netwerk zoekt.";
+"the amount" = "het bedrag";
 "The answer from Home Assistant didn't match. Try again." = "Het antwoord van Home Assistant klopte niet. Probeer het opnieuw.";
 "The app or login of each bank you want to connect" = "De app of inlog van elke bank die je wilt koppelen";
 "The application ID is missing. Fill it in above: it's the long code shown with your application in the Control Panel (and the name of the .pem file)." = "De application ID ontbreekt. Vul hem hierboven in: het is de lange code bij je application in het Control Panel (en de naam van het .pem-bestand).";
@@ -1247,6 +1260,7 @@
 "The copy couldn't be put back: %@" = "De kopie kon niet worden teruggezet: %@";
 "The copy is back in place. Close Budget completely (swipe it away) and open it again." = "De kopie staat weer op zijn plek. Sluit Budget helemaal (veeg het weg) en open het opnieuw.";
 "The current period ends yesterday, and a new period starts today with a check-in. Expenses from today onwards count for the new period." = "De huidige periode eindigt gisteren, en vandaag begint een nieuwe periode met een controle. Uitgaven vanaf vandaag tellen voor de nieuwe periode.";
+"the day" = "de dag";
 "the file contents aren't valid base64." = "de inhoud van het bestand is geen geldige base64.";
 "The file is in Files → Downloads (or wherever Safari saved it). The key is stored in this iPhone's keychain; you can delete the file afterwards." = "Het bestand staat in Bestanden → Downloads (of waar Safari het bewaarde). De sleutel wordt in de sleutelhanger van deze iPhone bewaard; het bestand kun je daarna verwijderen.";
 "the file isn't text. Pick the .pem file Enable Banking downloaded." = "het bestand is geen tekst. Kies het .pem-bestand dat je van Enable Banking kreeg.";
@@ -1266,7 +1280,7 @@
 "The private key couldn't be read: %@" = "De private key kon niet worden gelezen: %@";
 "The receipt says %@" = "Op de bon staat %@";
 "The refund lowers what you spent in this category." = "Het geld dat je terugkreeg verlaagt wat je in deze categorie uitgaf.";
-"The rest stays in %@." = "De rest blijft in %@.";
+"the shop" = "de winkel";
 "The spending history couldn't be saved: %@" = "De uitgavengeschiedenis kon niet worden bewaard: %@";
 "The summary couldn't be made." = "Het overzicht kon niet worden gemaakt.";
 "The total is the same as what you paid" = "Het totaal klopt met wat je hebt betaald";
@@ -1315,6 +1329,8 @@
 "To check (%lld)" = "Nakijken (%lld)";
 "Today" = "Vandaag";
 "today" = "vandaag";
+"Together" = "Samen";
+"Together that's more than you paid, or only a discount." = "Samen is dat meer dan je hebt betaald, of alleen een korting.";
 "Tomorrow" = "Morgen";
 "tomorrow" = "morgen";
 "Tomorrow: " = "Morgen: ";
@@ -1392,6 +1408,7 @@
 "What for, e.g. Credit card" = "Waarvoor, bijv. Creditcard";
 "What is it?" = "Wat is het?";
 "What is this payment?" = "Wat is deze betaling?";
+"What the receipt doesn't list by product stays in the first category, so it always adds up to %@." = "Wat niet per product op de bon staat, blijft in de eerste categorie. Zo is het samen altijd %@.";
 "What was it for?" = "Waar was het voor?";
 "What was it?" = "Waar was het voor?";
 "What was it? (optional)" = "Waar was het voor? (niet verplicht)";
@@ -1478,6 +1495,7 @@
 "Your bank didn't send older payments." = "Je bank stuurde geen oudere betalingen.";
 "Your bank didn't send this payment." = "Je bank heeft deze betaling niet doorgestuurd.";
 "Your bank hasn't booked it yet. Once it does, this becomes that payment, with your name and category." = "Je bank heeft hem nog niet geboekt. Zodra dat gebeurt, wordt dit die betaling, met jouw naam en categorie.";
+"Your bank sends this payment by itself. If you add it now, the bank's payment takes its place later and keeps your category and receipt." = "Je bank stuurt deze betaling vanzelf. Voeg je hem nu al toe, dan neemt de betaling van de bank later zijn plek in, met jouw categorie en bon.";
 "Your bank's login opens in Safari. After you approve access, you're sent back to Budget." = "De inlog van je bank opent in Safari. Nadat je toestemming geeft, kom je terug in Budget.";
 "Your banks" = "Je banken";
 "Your budgets" = "Je budgetten";

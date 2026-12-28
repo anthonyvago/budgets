@@ -306,9 +306,12 @@ final class ScreenshotTests: XCTestCase {
         try save("43b-receipt-payment", height: 1700, ExpenseFormView(expense: market))
         try save("43c-receipt-viewer", SavedReceiptViewer(expense: market))
         try save("43d-receipt-crop", wait: 2.5, ReceiptCropView(draft: pages[0], onCrop: { _ in }))
-        try save("43e-receipt-split", ReceiptItemsView(items: ReceiptText.items(in: bought), total: d("31.52"), main: groceries,
-                                                       categories: try context.fetch(FetchDescriptor<BudgetCategory>()),
-                                                       onAdd: { _, _ in }))
+        try save("43e-receipt-products", height: 1100, ReceiptItemsView(
+            items: [pages[0]].items, total: d("31.52"), main: groceries, categories: try context.fetch(FetchDescriptor<BudgetCategory>()),
+            drafts: [PartDraft(category: try XCTUnwrap(context.fetch(FetchDescriptor<BudgetCategory>()).first { $0.name == "Gifts" }),
+                               amountText: d("19.50").editableAmount, items: Set([pages[0]].items[2...3].map(\.id)))],
+            onDone: { _, _ in }))
+        try save("43g-receipt-new-payment", height: 1700, ExpenseFormView(receipts: [pages[0]]))
         try save("43f-receipts", NavigationStack { ReceiptsView() })
 
         BankReport.shared.update(transactions: [

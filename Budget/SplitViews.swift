@@ -386,6 +386,8 @@ struct PartDraft: Identifiable {
     let id = UUID()
     var category: BudgetCategory?
     var amountText = ""
+    /// The products on the receipt it's made of.
+    var items: Set<String> = []
 
     var amount: Decimal? { amountText.parsedAmount }
     var isEmpty: Bool { category == nil && amountText.trimmingCharacters(in: .whitespaces).isEmpty }

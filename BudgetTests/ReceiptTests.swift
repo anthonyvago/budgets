@@ -85,6 +85,53 @@ final class ReceiptTests: XCTestCase {
         XCTAssertEqual(items.reduce(0) { $0 + $1.amount }, ReceiptText.total(in: lines))
     }
 
+    func testEachProductItsOwnCategory() throws {
+        let context = try makeTestContext()
+        let names = ["Food", "Gifts", "Home"].enumerated().map { index, name in
+            BudgetCategory(name: name, icon: "cart", colorName: "green", budget: 0, sortOrder: index)
+        }
+        names.forEach { context.insert($0) }
+        let (food, gifts, home) = (names[0], names[1], names[2])
+        let items = [draft(lines.joined(separator: "\n"))].items  // milk, bread, candle, discount
+        XCTAssertEqual(Set(items.map(\.id)).count, 4)
+
+        // Nothing chosen: everything in one category.
+        var result = try XCTUnwrap(ReceiptSplit.apply([:], items: items, main: food, total: d("13.07"), drafts: []))
+        XCTAssertTrue(result.main === food)
+        XCTAssertTrue(result.drafts.isEmpty)
+
+        // The candle is a gift, and a part you typed yourself stays.
+        let typed = PartDraft(category: home, amountText: d("1").editableAmount)
+        result = try XCTUnwrap(ReceiptSplit.apply([items[2].id: gifts], items: items, main: food, total: d("13.07"), drafts: [typed]))
+        XCTAssertEqual(result.drafts.map(\.amount), [d("1"), d("7.50")])
+        XCTAssertTrue(ReceiptSplit.choices(in: result.drafts)[items[2].id] === gifts)
+
+        // Changed your mind: it goes back.
+        result = try XCTUnwrap(ReceiptSplit.apply([:], items: items, main: food, total: d("13.07"), drafts: result.drafts))
+        XCTAssertEqual(result.drafts.map(\.amount), [d("1")])
+
+        // Everything somewhere else: the largest becomes the main one, so it still adds up.
+        let all = [items[0].id: gifts, items[1].id: gifts, items[2].id: home, items[3].id: gifts]
+        result = try XCTUnwrap(ReceiptSplit.apply(all, items: items, main: food, total: d("13.07"), drafts: []))
+        XCTAssertTrue(result.main === home)
+        XCTAssertEqual(result.drafts.map(\.amount), [d("5.57")])
+
+        // Only a discount, or more than you paid.
+        XCTAssertNil(ReceiptSplit.apply([items[3].id: gifts], items: items, main: food, total: d("13.07"), drafts: []))
+        XCTAssertNil(ReceiptSplit.apply([items[2].id: gifts], items: items, main: food, total: d("5"), drafts: []))
+
+        // Remembered with the payment.
+        let payment = expense("13.07", "Food market", now, in: context)
+        payment.setParts([(gifts, d("7.50"))], receiptItems: [items[2].id], context: context)
+        XCTAssertEqual(payment.sortedParts.map(\.receiptItems), [items[2].id])
+    }
+
+    func testProductsKeepTheirIDWhenPagesMove() {
+        let first = draft("Milk 1,09\nBread 2,00"), second = draft("Cheese 6,45")
+        XCTAssertEqual(Set([first, second].items.map(\.id)), Set([second, first].items.map(\.id)))
+        XCTAssertEqual([first, second].items.map(\.name), ["Milk", "Bread", "Cheese"])
+    }
+
     func testPaymentLinesAreNotThings() {
         XCTAssertEqual(ReceiptText.items(in: ["Spinach pinda 2,00", "PIN 2,00", "Visa card 3,00", "1 x 4,00"]).map(\.name), ["Spinach pinda"])
     }

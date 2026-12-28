@@ -63,7 +63,8 @@ enum ReceiptText {
 
     /// Something you bought, with what it cost. Below 0 for a discount.
     struct Item: Equatable, Identifiable {
-        let id: Int
+        /// The line it's on; with several pages also which page (see `[ReceiptDraft].items`).
+        var id: String
         let name: String
         let amount: Decimal
     }
@@ -93,7 +94,7 @@ enum ReceiptText {
             guard name.filter(\.isLetter).count >= 2 else { continue }
             // "-0,50" or "0,50-".
             let isDiscount = line.range(of: #"[-−–]\s?(€\s?)?\d+[.,]\d{2}|\d[.,]\d{2}\s?[-−–]"#, options: .regularExpression) != nil
-            result.append(Item(id: index, name: name, amount: isDiscount ? -amount : amount))
+            result.append(Item(id: String(index), name: name, amount: isDiscount ? -amount : amount))
         }
         return result
     }
