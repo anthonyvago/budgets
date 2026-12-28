@@ -40,7 +40,7 @@ enum ReceiptImage {
 
     /// Smaller, and read.
     static func draft(from image: UIImage) async -> ReceiptDraft? {
-        await Task.detached(priority: .userInitiated) {
+        await Task.detached(priority: .userInitiated) { () -> ReceiptDraft? in
             guard let data = resized(image, maxSide: maxSide).jpegData(compressionQuality: 0.6) else { return nil }
             return ReceiptDraft(image: data)
         }.value.asyncMap(read)
@@ -49,7 +49,7 @@ enum ReceiptImage {
     /// Fills in the small picture and the text.
     static func read(_ draft: ReceiptDraft) async -> ReceiptDraft {
         guard !draft.isRead || draft.thumbnail == nil else { return draft }
-        return await Task.detached(priority: .userInitiated) {
+        return await Task.detached(priority: .userInitiated) { () -> ReceiptDraft in
             var copy = draft
             guard let image = UIImage(data: draft.image) else {
                 copy.isRead = true
@@ -129,7 +129,7 @@ enum ReceiptImage {
 
     /// Where the paper is in the photo, if it stands out.
     static func paper(in data: Data) async -> ReceiptCorners? {
-        await Task.detached(priority: .userInitiated) {
+        await Task.detached(priority: .userInitiated) { () -> ReceiptCorners? in
             guard let picture = UIImage(data: data)?.cgImage else { return nil }
             let request = VNDetectDocumentSegmentationRequest()
             try? VNImageRequestHandler(cgImage: picture).perform([request])
@@ -151,7 +151,7 @@ enum ReceiptImage {
     static func images(in data: Data) -> [UIImage] {
         if let image = UIImage(data: data) { return [image] }
         guard let document = PDFDocument(data: data), !document.isLocked else { return [] }
-        return (0..<min(document.pageCount, Receipts.maxPages)).compactMap { index in
+        return (0..<min(document.pageCount, Receipts.maxPages)).compactMap { index -> UIImage? in
             guard let page = document.page(at: index) else { return nil }
             let size = page.bounds(for: .mediaBox).size
             guard size.width > 0, size.height > 0 else { return nil }
