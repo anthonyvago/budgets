@@ -10,6 +10,15 @@
       "bundleIdentifier": "com.anthony.budget",
       "versions": [
         {
+          "version": "1.26.0",
+          "buildVersion": "62",
+          "date": "2026-12-28T21:59:24Z",
+          "localizedDescription": "Bon van een pinbetaling? Budget zoekt de betaling van je bank erbij, herkent je IBAN op de bon en controleert bij elke synchronisatie of hij er staat",
+          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.26.0/Budget.ipa",
+          "size": 4828860,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.25.0",
           "buildVersion": "61",
           "date": "2026-12-28T19:02:11Z",
@@ -88,15 +97,6 @@
           "localizedDescription": "A clearer Home, easier forms, animations, and 388 icons you can search",
           "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.20.0/Budget.ipa",
           "size": 3193699,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.19.0",
-          "buildVersion": "52",
-          "date": "2026-12-23T00:31:28Z",
-          "localizedDescription": "A payment can count in full for more than one category",
-          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.19.0/Budget.ipa",
-          "size": 3014386,
           "minOSVersion": "17.0"
         }
       ],
