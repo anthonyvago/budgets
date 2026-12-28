@@ -215,11 +215,6 @@ struct ExpenseFormView: View {
                 if selectedCategory == nil {
                     selectedCategory = choices.first { $0.name == lastCategoryName } ?? choices.first
                 }
-                if !isEditing, gap == nil {
-                    // Small delay so the keyboard opens cleanly after the sheet animation.
-                    try? await Task.sleep(for: .milliseconds(350))
-                    amountFocused = receipts.isEmpty
-                }
             }
         }
     }

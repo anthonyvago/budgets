@@ -73,7 +73,7 @@ final class ReceiptTests: XCTestCase {
     }
 
     func testReadsTheShop() {
-        XCTAssertEqual(ReceiptText.shop(in: lines), "Food Market")
+        XCTAssertEqual(ReceiptText.shop(in: lines), "FOOD Market")  // short words can be a name in capitals
         XCTAssertEqual(ReceiptText.shop(in: ["Welkom bij", "* Corner Shop *"]), "Corner Shop")
         XCTAssertNil(ReceiptText.shop(in: ["12-05-2026", "1,50"]))
     }

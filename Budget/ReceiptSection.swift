@@ -50,7 +50,7 @@ struct ReceiptSection: View {
                             Label("Products", systemImage: "checklist")
                             Spacer()
                             Text(productsText)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                             Image(systemName: "chevron.right")
@@ -63,7 +63,9 @@ struct ReceiptSection: View {
                 untilRows
             }
         } header: {
-            if isProminent {
+            if isProminent, !drafts.isEmpty {
+                Text("Receipt")
+            } else if isProminent {
                 Text("Fastest: with the receipt")
             } else {
                 Text("Receipt (optional)")
@@ -434,7 +436,7 @@ struct ReceiptItemsView: View {
                     Text("What the receipt doesn't list by product stays in the first category, so it always adds up to \(total.asCurrency).")
                 }
             }
-            .navigationTitle("Products on the receipt")
+            .navigationTitle("Products")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
