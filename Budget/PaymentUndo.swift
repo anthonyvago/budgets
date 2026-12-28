@@ -16,13 +16,14 @@ struct DeletedPayment {
     private let accountName: String
     private let needsReview: Bool
     private let paymentMethod: String
-    private let receipt: Data?
+    private let receipts: [ReceiptDraft]
+    private let receiptUntil: Date?
     private let originalMoney: Decimal
     private let originalCurrency: String
     private let splitOthers: Int
     private let splitIncludesMe: Bool
     private let category: BudgetCategory?
-    private let parts: [(category: BudgetCategory, amount: Decimal)]
+    private let parts: [(category: BudgetCategory, amount: Decimal, items: String)]
     private let also: [BudgetCategory]
     private let repaymentIDs: [String]
 
@@ -39,13 +40,14 @@ struct DeletedPayment {
         accountName = expense.accountName
         needsReview = expense.needsReview
         paymentMethod = expense.paymentMethod
-        receipt = expense.hasReceipt ? expense.receiptData : nil
+        receipts = Receipts.drafts(of: expense)
+        receiptUntil = expense.receiptUntil
         originalMoney = expense.originalMoney
         originalCurrency = expense.originalCurrency
         splitOthers = expense.splitOthers
         splitIncludesMe = expense.splitIncludesMe
         category = expense.category
-        parts = expense.sortedParts.compactMap { part in part.category.map { ($0, part.money) } }
+        parts = expense.sortedParts.compactMap { part in part.category.map { ($0, part.money, part.receiptItems) } }
         also = expense.alsoCounted
         repaymentIDs = expense.isShared ? IncomingPayments.repayments(of: expense, context: context).map(\.externalID) : []
     }
@@ -63,8 +65,8 @@ struct DeletedPayment {
         expense.accountName = accountName
         expense.needsReview = needsReview
         expense.paymentMethod = paymentMethod
-        expense.receiptData = receipt
-        expense.hasReceipt = receipt != nil
+        if !receipts.isEmpty { Receipts.save(receipts, to: expense, context: context) }
+        expense.receiptUntil = receiptUntil
         expense.originalMoney = originalMoney
         expense.originalCurrency = originalCurrency
         expense.splitOthers = splitOthers
@@ -72,7 +74,9 @@ struct DeletedPayment {
         // A category you deleted in the meantime is left out.
         expense.category = category.flatMap { $0.modelContext == nil ? nil : $0 }
         let left = parts.filter { $0.category.modelContext != nil }
-        if !left.isEmpty { expense.setParts(left, context: context) }
+        if !left.isEmpty { 
+            expense.setParts(left.map { ($0.category, $0.amount) }, receiptItems: left.map(\.items), context: context)
+        }
         let others = also.filter { $0.modelContext != nil }
         if !others.isEmpty { expense.setAlso(others) }
         if !repaymentIDs.isEmpty {

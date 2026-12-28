@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 import LocalAuthentication
-import PhotosUI
 
 // MARK: - App lock (Face ID / passcode)
 
@@ -59,124 +58,6 @@ struct LockView: View {
                 onUnlock()
             }
             isAuthenticating = false
-        }
-    }
-}
-
-// MARK: - Receipts
-
-enum ReceiptImage {
-    /// Shrinks a photo to at most 1600 px and stores it as JPEG.
-    static func compressed(_ image: UIImage) -> Data? {
-        let maxSide: CGFloat = 1600
-        let size = image.size
-        let scale = min(1, maxSide / max(size.width, size.height, 1))
-        let target = CGSize(width: size.width * scale, height: size.height * scale)
-        let renderer = UIGraphicsImageRenderer(size: target)
-        let resized = renderer.image { _ in
-            image.draw(in: CGRect(origin: .zero, size: target))
-        }
-        return resized.jpegData(compressionQuality: 0.7)
-    }
-}
-
-/// Section for the expense form: add a receipt from the camera or photo library.
-struct ReceiptSection: View {
-    @Binding var data: Data?
-    /// The full photo, to read the total from.
-    var onImage: ((UIImage) -> Void)? = nil
-
-    @State private var photoItem: PhotosPickerItem?
-    @State private var showingCamera = false
-    @State private var showingFullScreen = false
-
-    var body: some View {
-        Section {
-            if let data, let image = UIImage(data: data) {
-                HStack(spacing: 12) {
-                    Button {
-                        showingFullScreen = true
-                    } label: {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    Text("Tap to view")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Remove", role: .destructive) {
-                        self.data = nil
-                    }
-                    .buttonStyle(.borderless)
-                }
-            } else {
-                HStack {
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button {
-                            showingCamera = true
-                        } label: {
-                            Label("Take photo", systemImage: "camera")
-                        }
-                        .buttonStyle(.borderless)
-                        Spacer()
-                    }
-                    PhotosPicker(selection: $photoItem, matching: .images) {
-                        Label("Choose photo", systemImage: "photo")
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-        } header: {
-            Text("Receipt (optional)")
-        }
-        .onChange(of: photoItem) { _, item in
-            guard let item else { return }
-            Task {
-                if let raw = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: raw) {
-                    data = ReceiptImage.compressed(image)
-                    onImage?(image)
-                }
-                photoItem = nil
-            }
-        }
-        .sheet(isPresented: $showingCamera) {
-            CameraPicker(onImage: { image in
-                data = ReceiptImage.compressed(image)
-                onImage?(image)
-            }, onFinish: {
-                showingCamera = false
-            })
-            .ignoresSafeArea()
-        }
-        .fullScreenCover(isPresented: $showingFullScreen) {
-            ReceiptViewer(data: data)
-        }
-    }
-}
-
-struct ReceiptViewer: View {
-    let data: Data?
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                if let data, let image = UIImage(data: data) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
         }
     }
 }

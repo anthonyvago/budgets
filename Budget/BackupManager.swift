@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import UIKit
 
 // MARK: - Backup file format (JSON)
 
@@ -56,6 +57,19 @@ struct IncomingBackup: Codable {
     var kind: String
     /// For how many people it paid back a payment.
     var people: Int?
+    /// Between your own accounts.
+    var transfer: TransferBackup?
+    var isNotTransfer: Bool?
+}
+
+struct TransferBackup: Codable {
+    var outgoingID: String
+    var outgoingName: String
+    var outgoingDate: Date?
+    var outgoingAccount: String?
+    var fromAccount: String
+    var toAccount: String
+    var marks: String
 }
 
 struct PlannedPaymentBackup: Codable {
@@ -221,11 +235,23 @@ struct ExpenseBackup: Codable {
     /// Its subcategory and trip (from 1.24).
     var subcategory: String?
     var tripKey: String?
+    /// The pages of the receipt, and until when you can return it (from 1.26).
+    var receipts: [ReceiptBackup]?
+    var receiptUntil: Date?
+}
+
+struct ReceiptBackup: Codable {
+    var key: String
+    var text: String
+    /// The photo. Not in the automatic backup: that keeps each one as a file of its own.
+    var image: Data?
 }
 
 struct ExpensePartBackup: Codable {
     var categoryID: String?
     var amount: Decimal
+    /// The products on the receipt that are in it (from 1.26).
+    var receiptItems: String?
 }
 
 struct CashBackup: Codable {
@@ -257,7 +283,8 @@ enum BackupError: LocalizedError {
 enum BackupManager {
     /// `stableIDs`: give each category the same ID every time (derived from its database ID), so an
     /// automatic backup only sees a change when something really changed.
-    static func makeBackup(context: ModelContext, stableIDs: Bool = false) -> BackupFile {
+    /// `withPhotos`: the photos of receipts are in it too.
+    static func makeBackup(context: ModelContext, stableIDs: Bool = false, withPhotos: Bool = false) -> BackupFile {
         let categories = (try? context.fetch(FetchDescriptor<BudgetCategory>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
         var ids: [PersistentIdentifier: String] = [:]
         for category in categories {
@@ -348,9 +375,13 @@ enum BackupManager {
         var expenseItems: [ExpenseBackup] = []
         for expense in expenses {
             let parts = expense.sortedParts.map {
-                ExpensePartBackup(categoryID: categoryID(of: $0.category), amount: $0.money)
+                ExpensePartBackup(categoryID: categoryID(of: $0.category), amount: $0.money,
+                                  receiptItems: $0.receiptItems.isEmpty ? nil : $0.receiptItems)
             }
             let also = expense.alsoCounted.compactMap { categoryID(of: $0) }
+            let receipts = Receipts.pages(of: expense).map {
+                ReceiptBackup(key: $0.key, text: $0.text, image: withPhotos ? $0.image : nil)
+            }
             expenseItems.append(ExpenseBackup(amount: expense.money, date: expense.date, note: expense.note,
                                               createdAt: expense.createdAt,
                                               categoryID: categoryID(of: expense.category),
@@ -369,7 +400,9 @@ enum BackupManager {
                                               splitIncludesMe: expense.splitOthers > 0 ? expense.splitIncludesMe : nil,
                                               repaymentIDs: repaymentIDs[expense.persistentModelID]?.sorted(),
                                               subcategory: expense.subName.isEmpty ? nil : expense.subName,
-                                              tripKey: expense.tripKey.isEmpty ? nil : expense.tripKey))
+                                              tripKey: expense.tripKey.isEmpty ? nil : expense.tripKey,
+                                              receipts: receipts.isEmpty ? nil : receipts,
+                                              receiptUntil: expense.receiptUntil))
         }
 
         let ruleModels = (try? context.fetch(FetchDescriptor<CategoryRule>())) ?? []
@@ -414,7 +447,12 @@ enum BackupManager {
         let incomingItems = incomingModels.map { item in
             IncomingBackup(externalID: item.externalID, name: item.name, amount: item.money, date: item.date,
                            accountName: item.accountName, details: item.details, kind: item.kindRaw,
-                           people: item.people > 1 ? item.people : nil)
+                           people: item.people > 1 ? item.people : nil,
+                           transfer: !item.isOwnTransfer ? nil : TransferBackup(
+                               outgoingID: item.outgoingID, outgoingName: item.outgoingName,
+                               outgoingDate: item.outgoingDate, outgoingAccount: item.outgoingAccount, fromAccount: item.fromAccount,
+                               toAccount: item.toAccount, marks: item.transferMarks),
+                           isNotTransfer: item.isNotTransfer ? true : nil)
         }
 
         let payday = PaydayBackup(day: rule.day, saturday: rule.saturday.rawValue, sunday: rule.sunday.rawValue)
@@ -445,7 +483,7 @@ enum BackupManager {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(makeBackup(context: context))
+        let data = try encoder.encode(makeBackup(context: context, withPhotos: true))
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("Budget backup \(todayStamp).json")
         try data.write(to: url, options: .atomic)
@@ -563,6 +601,7 @@ enum BackupManager {
             expense.category = categoryFor(item.categoryID)
             for (index, part) in (item.parts ?? []).enumerated() {
                 let model = ExpensePart(amount: part.amount, sortOrder: index)
+                model.receiptItems = part.receiptItems ?? ""
                 context.insert(model)
                 model.expense = expense
                 model.category = categoryFor(part.categoryID)
@@ -574,6 +613,17 @@ enum BackupManager {
             }
             for id in item.repaymentIDs ?? [] {
                 repaid[id] = expense
+            }
+            // A weekly copy doesn't have the photos; the folder of the automatic backup can.
+            let receipts = (item.receipts ?? []).compactMap { page in
+                (page.image ?? AutoBackup.shared.receipt(page.key)).map {
+                    ReceiptDraft(id: page.key, image: $0, thumbnail: UIImage(data: $0).flatMap(ReceiptImage.thumbnail),
+                                 text: page.text, isRead: !page.text.isEmpty)
+                }
+            }
+            if !receipts.isEmpty {
+                Receipts.save(receipts, to: expense, context: context)
+                expense.receiptUntil = item.receiptUntil
             }
         }
 
@@ -636,6 +686,18 @@ enum BackupManager {
                                           date: item.date, accountName: item.accountName, details: item.details)
             payment.kindRaw = item.kind
             payment.people = item.people ?? 1
+            payment.isNotTransfer = item.isNotTransfer ?? false
+            if let transfer = item.transfer {
+                payment.isOwnTransfer = true
+                payment.outgoingID = transfer.outgoingID
+                payment.outgoingName = transfer.outgoingName
+                payment.outgoingDate = transfer.outgoingDate
+                payment.outgoingAccount = transfer.outgoingAccount ?? ""
+                payment.fromAccount = transfer.fromAccount
+                payment.toAccount = transfer.toAccount
+                payment.transferMarks = transfer.marks
+                OwnTransfers.confirmed.formUnion(transfer.marks.split(separator: "\n").map(String.init))
+            }
             context.insert(payment)
             if let expense = repaid[item.externalID] {
                 payment.expense = expense

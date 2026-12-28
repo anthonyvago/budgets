@@ -181,6 +181,7 @@ enum BankSync {
             // so it isn't added a second time below.
             PendingPayments.reconcile(pending: pending, booked: recent,
                                       allAccountsFetched: all.failedAccounts == 0, context: context)
+            OwnTransfers.record(fetched.transactions, from: startOfFrom, context: context)
             Saving.record(recent, context: context)
             var added = addForReview(recent, ownIBANs: fetched.ownIBANs, context: context)
             added += IncomingPayments.record(recent, ownIBANs: fetched.ownIBANs, history: fetched.transactions,
@@ -235,6 +236,7 @@ enum BankSync {
         CashWallet.removeImportedWithdrawals(ids: withdrawalIDs, context: context)
         let rest = transactions.filter { !plannedIDs.contains($0.id) && !withdrawalIDs.contains($0.id) }
         PendingPayments.reconcile(pending: [], booked: rest, allAccountsFetched: false, context: context)
+        OwnTransfers.record(transactions, from: startOfDay, context: context)
         var added = addForReview(rest, ownIBANs: all.ownIBANs, context: context)
         added += IncomingPayments.record(rest, ownIBANs: all.ownIBANs, history: all.transactions, context: context)
         FixedCostMatcher.removeUncheckedFixedCosts(context: context)
@@ -825,6 +827,7 @@ enum Notifications {
         rescheduleFixedCosts(context: context)
         rescheduleBankAccess(context: context)
         rescheduleSubscriptions(context: context)
+        Receipts.scheduleReminders(context: context)
 
         let periods = (try? context.fetch(FetchDescriptor<BudgetPeriod>(sortBy: [SortDescriptor(\.startDate)]))) ?? []
         guard let current = periods.last(where: { $0.isCurrent }) else { return }

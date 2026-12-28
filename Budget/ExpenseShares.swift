@@ -15,6 +15,8 @@ final class ExpensePart {
     var sortOrder: Int = 0
     var category: BudgetCategory?
     var expense: Expense?
+    /// The products on the receipt that are in it, one per line (see `ReceiptSplit`).
+    var receiptItems: String = ""
 
     init(amount: Decimal, sortOrder: Int) {
         self.amount = amount.double
@@ -131,7 +133,9 @@ extension Expense {
     }
 
     /// Replaces the parts in other categories (empty = everything in the main category).
-    func setParts(_ items: [(category: BudgetCategory, amount: Decimal)], context: ModelContext) {
+    /// `receiptItems`: per part, which products on the receipt it's made of.
+    func setParts(_ items: [(category: BudgetCategory, amount: Decimal)], receiptItems: [String] = [],
+                  context: ModelContext) {
         for part in parts ?? [] {
             part.expense = nil
             context.delete(part)
@@ -141,6 +145,7 @@ extension Expense {
             context.insert(part)
             part.expense = self
             part.category = item.category
+            if receiptItems.indices.contains(index) { part.receiptItems = receiptItems[index] }
         }
         hasParts = !items.isEmpty
     }

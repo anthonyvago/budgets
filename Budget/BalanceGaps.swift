@@ -168,13 +168,14 @@ final class BalanceGaps {
     func update(accounts: [BankAccountLink], transactions: [FetchedTransaction], from: Date,
                 balances: [String: Decimal], home: String, context: ModelContext, now: Date = .now) {
         let names = Dictionary(grouping: accounts, by: \.displayName)
+        let hasIDs = transactions.allSatisfy { !$0.accountUID.isEmpty }
         var updated = trails.filter { trail in accounts.contains { $0.uid == trail.key } }
         for account in accounts {
             guard let balance = balances[account.uid] else { continue }
-            let own = transactions.filter { $0.accountName == account.displayName }
+            let own = transactions.filter { hasIDs ? $0.accountUID == account.uid : $0.accountName == account.displayName }
             // Only a bank that says nothing but the amount: the others send a payment right away. And
             // only in your own currency, because an exchange rate never fits to the cent.
-            guard names[account.displayName]?.count == 1, own.allSatisfy(\.isNameless),
+            guard hasIDs || names[account.displayName]?.count == 1, own.allSatisfy(\.isNameless),
                   !own.isEmpty || updated[account.uid] != nil,
                   account.currency.isEmpty || account.currency.uppercased() == home,
                   own.allSatisfy({ $0.originalCurrency.isEmpty }) else {
@@ -193,6 +194,7 @@ final class BalanceGaps {
             for index in trail.gaps.indices where !known.contains(trail.gaps[index].id) {
                 recognise(&trail.gaps[index], since: since, account: account.displayName, context: context)
             }
+            expectTransfers(&trail, from: account, context: context)
             updated[account.uid] = trail
         }
         trails = updated
@@ -238,6 +240,28 @@ final class BalanceGaps {
         if planned.contains(where: { PlannedMatcher.matches($0, merchantKey: "", amount: amount, date: date) })
             || costs.contains(where: { $0.money == amount }) {
             gap.status = .expected
+        }
+    }
+
+    /// The other bank already booked it as money in: you moved it, so there's nothing to ask.
+    private func expectTransfers(_ trail: inout BalanceTrail, from account: BankAccountLink, context: ModelContext) {
+        guard let bank = account.connection?.bankName, trail.gaps.contains(where: { $0.status == .open }) else { return }
+        let incoming = (try? context.fetch(FetchDescriptor<IncomingPayment>())) ?? []
+        for index in trail.gaps.indices where trail.gaps[index].status == .open {
+            let gap = trail.gaps[index]
+            let match = incoming.first {
+                ($0.isOwnTransfer || $0.needsCheck) && !$0.isNotTransfer && $0.outgoingID.isEmpty
+                    && $0.money == gap.amount && $0.accountName != account.displayName
+                    && abs($0.date.timeIntervalSince(gap.date)) < 5 * 86_400
+                    && ($0.isOwnTransfer || OwnTransfers.mentions($0.name, bank: bank))
+            }
+            guard let match else { continue }
+            trail.gaps[index].status = .expected
+            match.kindRaw = IncomingKind.transfer.rawValue
+            match.isOwnTransfer = true
+            // Each one once; the booked payment takes its place later.
+            match.outgoingID = Self.prefix + gap.id
+            if match.fromAccount.isEmpty { match.fromAccount = bank }
         }
     }
 

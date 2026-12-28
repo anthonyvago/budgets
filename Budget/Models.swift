@@ -103,10 +103,17 @@ final class Expense {
     var source: String = ""
     /// Added by the automatic bank sync and not yet checked by you.
     var needsReview: Bool = false
-    /// Photo of the receipt (JPEG), stored outside the database.
+    /// The one photo from before receipts had pages (see `Receipts.prepare`).
     @Attribute(.externalStorage) var receiptData: Data?
     /// Quick check for lists, so the photo itself doesn't have to be loaded.
     var hasReceipt: Bool = false
+    /// The photos of the receipt; read them with `Receipts.pages`.
+    @Relationship(deleteRule: .cascade, inverse: \ReceiptPage.expense)
+    var receiptPages: [ReceiptPage]? = []
+    /// What's on it, so you can search for it.
+    var receiptText: String = ""
+    /// Until when you can return it, or use the warranty.
+    var receiptUntil: Date?
     /// "cash" when paid with cash; empty or "bank" when paid from a bank account.
     var paymentMethod: String = ""
 

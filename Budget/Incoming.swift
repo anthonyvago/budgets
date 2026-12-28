@@ -26,6 +26,18 @@ final class IncomingPayment {
     /// The payment this pays back (`IncomingKind.payback`), and for how many people.
     var expense: Expense?
     var people: Int = 1
+    /// Money you moved from another account of yours (see `OwnTransfers`): shown apart, not counted.
+    var isOwnTransfer: Bool = false
+    /// You said it isn't one.
+    var isNotTransfer: Bool = false
+    /// The payment on the other account. Also filled in when it's only a guess.
+    var outgoingID: String = ""
+    var outgoingName: String = ""
+    var outgoingDate: Date?
+    var outgoingAccount: String = ""
+    var fromAccount: String = ""
+    var toAccount: String = ""
+    var transferMarks: String = ""
 
     init(externalID: String, name: String, amount: Decimal, date: Date, accountName: String, details: String) {
         self.externalID = externalID
@@ -43,12 +55,15 @@ final class IncomingPayment {
 
     var needsCheck: Bool { kind == nil }
 
+    var title: String { name.isEmpty || name == MerchantKey.namelessTitle ? L("Incoming") : name }
+
     /// Paid back in cash (added by you, not from the bank).
     var isCashPayback: Bool { externalID.hasPrefix(IncomingPayments.cashPrefix) }
 
     /// What it is, for lists: "Paid back · Dinner".
     var kindText: String? {
         guard let kind else { return nil }
+        if isOwnTransfer { return L("Between your accounts") }
         if kind == .payback, let expense, !expense.note.isEmpty {
             return kind.shortTitle + " · " + expense.title
         }
@@ -137,7 +152,16 @@ enum IncomingPayments {
                        history: [FetchedTransaction], context: ModelContext) -> Int {
         let incoming = transactions.filter { !$0.isDebit && !$0.isPending }
         guard !incoming.isEmpty else { return 0 }
-        let existing = Set(((try? context.fetch(FetchDescriptor<IncomingPayment>())) ?? []).map(\.externalID))
+        let saved = (try? context.fetch(FetchDescriptor<IncomingPayment>())) ?? []
+        let existing = Set(saved.map(\.externalID))
+        // Recognised by the account number before transfers had their own place.
+        let own = Dictionary(incoming.filter { ownIBANs.contains($0.counterpartyIBAN) }.map { ($0.id, $0) },
+                             uniquingKeysWith: { first, _ in first })
+        for payment in saved where payment.kind == .transfer && !payment.isOwnTransfer && !payment.isNotTransfer {
+            guard let transaction = own[payment.externalID] else { continue }
+            payment.isOwnTransfer = true
+            payment.fromAccount = OwnTransfers.label(ofIBAN: transaction.counterpartyIBAN, context: context)
+        }
         let entries = (try? context.fetch(FetchDescriptor<IncomeEntry>())) ?? []
         let extraKeys = Set(entries.map(\.sourceKey).filter { $0.hasPrefix(extraPrefix) })
         let sources = (try? context.fetch(FetchDescriptor<IncomeSource>())) ?? []
@@ -154,6 +178,8 @@ enum IncomingPayments {
                 payment.kindRaw = IncomingKind.extra.rawValue  // imported before as extra income
             } else if ownIBANs.contains(transaction.counterpartyIBAN) {
                 payment.kindRaw = IncomingKind.transfer.rawValue
+                payment.isOwnTransfer = true
+                payment.fromAccount = OwnTransfers.label(ofIBAN: transaction.counterpartyIBAN, context: context)
             } else if incomeKeys.contains(transaction.merchantKey) {
                 payment.kindRaw = IncomingKind.income.rawValue
             }
@@ -177,6 +203,7 @@ enum IncomingPayments {
     static func set(_ payment: IncomingPayment, to kind: IncomingKind?, category: BudgetCategory? = nil,
                     expense: Expense? = nil, context: ModelContext) {
         undoEffects(of: payment, context: context)
+        if kind != .transfer { OwnTransfers.release(payment, context: context) }
         payment.kindRaw = kind?.rawValue ?? ""
         switch kind {
         case .payback:
@@ -357,7 +384,7 @@ struct IncomingRow: View {
             CategoryIcon(icon: payment.kind?.icon ?? "arrow.down.circle.fill",
                          color: payment.needsCheck ? .orange : .green)
             VStack(alignment: .leading, spacing: 2) {
-                Text(payment.name.isEmpty ? L("Incoming") : payment.name)
+                Text(payment.title)
                     .lineLimit(1)
                 Group {
                     if let kind = payment.kindText {
@@ -419,6 +446,19 @@ struct IncomingToCheckSection: View {
                             .controlSize(.small)
                             .padding(.leading, 46)
                         }
+                        if OwnTransfers.expense(payment.outgoingID, context: context) != nil {
+                            Button {
+                                withAnimation(.budgetChange) { OwnTransfers.accept(payment, context: context) }
+                                Toast.shared.show(L("Not counted: it's between your accounts"),
+                                                  icon: "arrow.left.arrow.right.circle.fill", color: .green)
+                            } label: {
+                                Label("Moved from \(payment.fromAccount)", systemImage: "arrow.left.arrow.right")
+                                    .lineLimit(1)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .padding(.leading, 46)
+                        }
                     }
                 }
             } header: {
@@ -463,7 +503,7 @@ struct IncomingPaymentSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("From", value: payment.name.isEmpty ? "?" : payment.name)
+                    LabeledContent("From", value: payment.name.isEmpty || payment.name == MerchantKey.namelessTitle ? "?" : payment.name)
                     LabeledContent("Amount") {
                         Text("+ " + payment.money.asCurrency)
                             .foregroundStyle(.green)

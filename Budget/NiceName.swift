@@ -65,7 +65,7 @@ extension Expense {
     func matches(_ query: String) -> Bool {
         let text = query.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return true }
-        return [title, note, memo, accountName, categoryText ?? ""].contains { $0.localizedCaseInsensitiveContains(text) }
+        return [title, note, memo, accountName, categoryText ?? "", receiptText].contains { $0.localizedCaseInsensitiveContains(text) }
             || PaymentSearch.matches(money, text)
     }
 }

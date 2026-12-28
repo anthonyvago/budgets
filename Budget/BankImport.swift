@@ -15,8 +15,12 @@ struct FetchedTransaction: Identifiable, Hashable {
     let isDebit: Bool
     let counterparty: String
     let details: String
-    let counterpartyIBAN: String
+    /// Also `OwnTransfers.token`, for a transfer recognised by its other side.
+    var counterpartyIBAN: String
     let accountName: String
+    let accountUID: String
+    /// Money in: the payment from another account of yours it (probably) belongs to.
+    var partner: TransferPartner?
     let currency: String
     /// Not booked yet ("pending" at the bank, e.g. a card payment the shop hasn't settled).
     /// Its ID and sometimes its amount and date change once it's booked.
@@ -47,7 +51,7 @@ struct FetchedTransaction: Identifiable, Hashable {
     }
 
     init(id: String, date: Date, amount: Decimal, isDebit: Bool, counterparty: String, details: String = "",
-         counterpartyIBAN: String = "", accountName: String = "", currency: String = "EUR", isPending: Bool = false,
+         counterpartyIBAN: String = "", accountName: String = "", accountUID: String = "", currency: String = "EUR", isPending: Bool = false,
          mcc: String = "") {
         self.id = id
         self.date = date
@@ -57,6 +61,7 @@ struct FetchedTransaction: Identifiable, Hashable {
         self.details = details
         self.counterpartyIBAN = counterpartyIBAN
         self.accountName = accountName
+        self.accountUID = accountUID
         self.currency = currency
         self.isPending = isPending
         self.mcc = mcc
@@ -98,6 +103,7 @@ struct FetchedTransaction: Identifiable, Hashable {
             .replacingOccurrences(of: " ", with: "")
             .uppercased()
         self.accountName = account.displayName
+        self.accountUID = account.uid
         self.currency = money.currency ?? account.currency
 
         if let id = transaction.transactionId, !id.isEmpty {
@@ -520,7 +526,7 @@ enum BankLink {
 
         let client = try EnableBankingClient.fromSettings()
         var result: [FetchedTransaction] = []
-        var ownIBANs: Set<String> = []
+        var ownIBANs: Set<String> = [OwnTransfers.token]
 
         for connection in connections {
             for account in connection.accounts ?? [] {
@@ -568,9 +574,9 @@ enum BankLink {
         let known = keepingKnownIDs(unique, context: context)
         let home = ExchangeRates.home(context: context)
         let foreign = Set(known.map { $0.currency.uppercased() }).filter { $0.count == 3 && $0 != "XXX" && $0 != home }
-        guard !foreign.isEmpty else { return (known.sorted { $0.date > $1.date }, ownIBANs, failed) }
+        guard !foreign.isEmpty else { return (OwnTransfers.matched(known, context: context).sorted { $0.date > $1.date }, ownIBANs, failed) }
         let table = await ExchangeRates.load(foreign, to: home, from: known.map(\.date).min() ?? from)
         let converted = ExchangeRates.inHomeCurrency(known, home: home, table: table)
-        return (converted.sorted { $0.date > $1.date }, ownIBANs, failed)
+        return (OwnTransfers.matched(converted, context: context).sorted { $0.date > $1.date }, ownIBANs, failed)
     }
 }

@@ -22,6 +22,7 @@ struct ExpensesView: View {
     @State private var editingIncoming: IncomingPayment?
     @State private var sharing: Expense?
     @State private var asking: BalanceGap?
+    @State private var receiptTask: ReceiptTask?
     @State private var isFetchingPeriod = false
     @State private var fetchResult: String?
     @State private var filter = PaymentFilter()
@@ -81,7 +82,8 @@ struct ExpensesView: View {
                 && filter.allows($0) && $0.matches(searchText)
         }
         let coming = filter.isOn && filter.account.isEmpty ? [] : incoming.filter {
-            isShown($0.date, needsCheck: $0.needsCheck) && filter.allows($0) && $0.matches(searchText)
+            // Between your own accounts: apart, at the end.
+            (isSearching || !$0.isOwnTransfer) && isShown($0.date, needsCheck: $0.needsCheck) && filter.allows($0) && $0.matches(searchText)
         }
         let items = outgoing.map(Item.expense) + coming.map(Item.incoming)
         let grouped = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.date) }
@@ -195,6 +197,20 @@ struct ExpensesView: View {
                     }
                 }
 
+                if !isSearching, !filter.isOn, !isSelecting, let period {
+                    OwnTransfersSection(transfers: incoming.filter { $0.isOwnTransfer && period.contains($0.date) })
+                }
+
+                if !isSearching, !filter.isOn, !isSelecting {
+                    Section {
+                        NavigationLink {
+                            ReceiptsView()
+                        } label: {
+                            Label("Receipts", systemImage: "doc.text.image")
+                        }
+                    }
+                }
+
                 if hasBank, !isSearching, !filter.isOn, !isSelecting, let period, period.startDate <= .now {
                     fetchPeriodSection(period)
                 }
@@ -244,6 +260,7 @@ struct ExpensesView: View {
                 Text(fetchResult ?? "")
             }
             .transactionKindActions(for: $classifying)
+            .receiptTasks($receiptTask)
             .deletePaymentDialog($deleting)
             .confirmationDialog("Remove imported fixed costs?", isPresented: $confirmRemoveFixed,
                                 titleVisibility: .visible) {
@@ -330,6 +347,7 @@ struct ExpensesView: View {
                 Text("Cash").tag(PaymentFilter.cash)
             }
             .pickerStyle(.menu)
+            Toggle("With a receipt", systemImage: "paperclip", isOn: $filter.onlyReceipts)
             if filter.isOn {
                 Button("Clear filter", systemImage: "xmark") { filter = PaymentFilter() }
             }
@@ -450,6 +468,9 @@ struct ExpensesView: View {
         }
         .buttonStyle(.plain)
         .deleteDisabled(isSelecting)
+        .contextMenu {
+            if !isSelecting { ReceiptMenuItems(expense: expense, task: $receiptTask) }
+        }
         .swipeActions(edge: .leading) {
             Button {
                 sharing = expense
@@ -477,20 +498,23 @@ struct PaymentFilter: Equatable {
     /// An account's name, `cash`, or empty for all.
     var account = ""
 
-    var isOn: Bool { category != nil || !account.isEmpty }
+    var onlyReceipts = false
+
+    var isOn: Bool { category != nil || !account.isEmpty || onlyReceipts }
 
     var title: String {
-        [category?.name, account == Self.cash ? L("Cash") : account]
+        [category?.name, account == Self.cash ? L("Cash") : account, onlyReceipts ? L("With a receipt") : nil]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     func allows(_ expense: Expense) -> Bool {
         if let category, expense.counted(in: category) == nil { return false }
+        if onlyReceipts, !expense.hasReceipt { return false }
         if account == Self.cash { return expense.isCash }
         return account.isEmpty || expense.accountName == account
     }
 
     func allows(_ payment: IncomingPayment) -> Bool {
-        category == nil && (account.isEmpty || payment.accountName == account)
+        category == nil && !onlyReceipts && (account.isEmpty || payment.accountName == account)
     }
 }
