@@ -175,8 +175,8 @@ extension OwnTransfers {
             guard let partner = credit.partner else { continue }
             let payment: IncomingPayment
             if let existing = known[credit.id] {
-                // You said what it is.
-                guard existing.needsCheck || existing.kind == .transfer else { continue }
+                // You said what it is, or that it isn't a transfer.
+                guard !existing.isNotTransfer, existing.needsCheck || existing.kind == .transfer else { continue }
                 payment = existing
             } else {
                 payment = IncomingPayment(externalID: credit.id, name: credit.counterparty, amount: credit.amount,

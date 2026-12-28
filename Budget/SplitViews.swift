@@ -203,7 +203,7 @@ struct SplitExpenseView: View {
             Image(systemName: payment.isCashPayback ? "banknote.fill" : "checkmark.circle.fill")
                 .foregroundStyle(.green)
             VStack(alignment: .leading, spacing: 2) {
-                Text(payment.name.isEmpty ? L("Incoming") : payment.name)
+                Text(payment.title)
                     .lineLimit(1)
                 Text(payment.date.dayTitle)
                     .font(.caption)
@@ -240,7 +240,7 @@ struct SplitExpenseView: View {
                 Image(systemName: "circle")
                     .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(payment.name.isEmpty ? L("Incoming") : payment.name)
+                    Text(payment.title)
                         .lineLimit(1)
                     Text(payment.date.dayTitle + (payment.kind.map { L(" · now: ") + $0.shortTitle } ?? ""))
                         .font(.caption)

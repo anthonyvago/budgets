@@ -55,6 +55,8 @@ final class IncomingPayment {
 
     var needsCheck: Bool { kind == nil }
 
+    var title: String { name.isEmpty || name == MerchantKey.namelessTitle ? L("Incoming") : name }
+
     /// Paid back in cash (added by you, not from the bank).
     var isCashPayback: Bool { externalID.hasPrefix(IncomingPayments.cashPrefix) }
 
@@ -382,7 +384,7 @@ struct IncomingRow: View {
             CategoryIcon(icon: payment.kind?.icon ?? "arrow.down.circle.fill",
                          color: payment.needsCheck ? .orange : .green)
             VStack(alignment: .leading, spacing: 2) {
-                Text(payment.name.isEmpty ? L("Incoming") : payment.name)
+                Text(payment.title)
                     .lineLimit(1)
                 Group {
                     if let kind = payment.kindText {
@@ -501,7 +503,7 @@ struct IncomingPaymentSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("From", value: payment.name.isEmpty ? "?" : payment.name)
+                    LabeledContent("From", value: payment.name.isEmpty || payment.name == MerchantKey.namelessTitle ? "?" : payment.name)
                     LabeledContent("Amount") {
                         Text("+ " + payment.money.asCurrency)
                             .foregroundStyle(.green)
