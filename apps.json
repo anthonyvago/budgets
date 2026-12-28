@@ -10,6 +10,15 @@
       "bundleIdentifier": "com.anthony.budget",
       "versions": [
         {
+          "version": "1.25.0",
+          "buildVersion": "61",
+          "date": "2026-12-28T19:02:11Z",
+          "localizedDescription": "Scan je bon en Budget vult de betaling in, met een categorie per product. Overboekingen tussen je eigen rekeningen tellen niet meer mee",
+          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.25.0/Budget.ipa",
+          "size": 4757757,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.24.0",
           "buildVersion": "60",
           "date": "2026-12-26T23:51:43Z",
@@ -88,15 +97,6 @@
           "localizedDescription": "A payment can count in full for more than one category",
           "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.19.0/Budget.ipa",
           "size": 3014386,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.18.0",
-          "buildVersion": "51",
-          "date": "2026-12-23T00:10:46Z",
-          "localizedDescription": "Follow the bank sync: a full-screen view when you pull down, a small button when it syncs by itself",
-          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.18.0/Budget.ipa",
-          "size": 2990019,
           "minOSVersion": "17.0"
         }
       ],
