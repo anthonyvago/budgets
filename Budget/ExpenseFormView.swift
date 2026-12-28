@@ -43,7 +43,21 @@ struct ExpenseFormView: View {
     @State private var filledIn: [String]?
     /// You chose the category yourself, so a receipt doesn't change it.
     @State private var didChooseCategory = false
+    /// You chose cash or bank yourself.
+    @State private var didChooseMethod = false
+    /// Chosen by you or read from the receipt.
+    @State private var didSetMethod = false
     @State private var hasBank = false
+    /// Your accounts, to recognise them on a receipt.
+    @State private var known = ReceiptBank.Known()
+    /// The payment a new receipt belongs to: it was in the app already.
+    @State private var matched: Expense?
+    /// Payments it could be, when it isn't sure.
+    @State private var possible: [Expense] = []
+    /// You said it's another payment.
+    @State private var isOther: Bool
+    /// Back to a new payment, when Budget found the wrong one.
+    private let onOther: (() -> Void)?
     @State private var confirmDelete = false
     @State private var addingCategory = false
     @State private var paymentMethod: String
@@ -58,7 +72,10 @@ struct ExpenseFormView: View {
     /// The bank didn't say who was paid, so you can.
     private let isNameless: Bool
 
-    init(expense: Expense? = nil, amountText: String = "", gap: BalanceGap? = nil, receipts: [ReceiptDraft] = []) {
+    init(expense: Expense? = nil, amountText: String = "", gap: BalanceGap? = nil, receipts: [ReceiptDraft] = [],
+         findsPayment: Bool = true, onOther: (() -> Void)? = nil) {
+        self.onOther = onOther
+        _isOther = State(initialValue: !findsPayment)
         self.expense = expense
         self.gap = gap
         _amountText = State(initialValue: expense?.money.editableAmount ?? gap?.amount.editableAmount ?? amountText)
@@ -101,14 +118,29 @@ struct ExpenseFormView: View {
     }
 
     var body: some View {
+        if let matched {
+            ExpenseFormView(expense: matched, receipts: receipts, onOther: {
+                withAnimation(.budgetChange) {
+                    isOther = true
+                    self.matched = nil
+                }
+            })
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         NavigationStack {
             Form {
+                if onOther != nil { matchedSection }
                 if isFromBank {
                     bankDetailsSection
                 } else {
                     if isNew {
                         methodSection
                         receiptSection
+                        if !possible.isEmpty, !receipts.isEmpty { possibleSection }
                     }
                     amountSection
                     if !isEditing, !quickPayments.isEmpty, amountText.isEmpty {
@@ -186,8 +218,9 @@ struct ExpenseFormView: View {
             .onAppear {
                 if !didLoadReceipt {
                     didLoadReceipt = true
+                    known = ReceiptBank.known(context: context)
                     if let expense {
-                        receipts = Receipts.drafts(of: expense)
+                        receipts = Receipts.drafts(of: expense) + receipts
                     } else if !receipts.isEmpty {
                         fillIn(from: receipts.lines)
                     }
@@ -210,7 +243,9 @@ struct ExpenseFormView: View {
                     // With a bank connected, bank payments come in by themselves: what you add yourself
                     // is usually cash (when you have cash). Without a bank, it's usually a bank payment.
                     hasBank = ((try? context.fetch(FetchDescriptor<BankConnection>())) ?? []).contains(where: \.isValid)
-                    paymentMethod = hasBank && (cashOnHand ?? 0) > 0 ? "cash" : "bank"
+                    if !didSetMethod {
+                        paymentMethod = hasBank && (cashOnHand ?? 0) > 0 ? "cash" : "bank"
+                    }
                 }
                 if selectedCategory == nil {
                     selectedCategory = choices.first { $0.name == lastCategoryName } ?? choices.first
@@ -376,7 +411,11 @@ struct ExpenseFormView: View {
     }
 
     private var methodPicker: some View {
-        Picker("Paid with", selection: $paymentMethod) {
+        Picker("Paid with", selection: Binding(get: { paymentMethod }, set: { new in
+            paymentMethod = new
+            didChooseMethod = true
+            didSetMethod = true
+        })) {
             Text("Cash").tag("cash")
             Text("Bank").tag("bank")
         }
@@ -391,11 +430,65 @@ struct ExpenseFormView: View {
     private var receiptSection: some View {
         ReceiptSection(drafts: $receipts, until: $receiptUntil, amount: amount, isReading: readingCount > 0,
                        isProminent: isNew, filledIn: filledIn, productsText: productsText,
+                       check: bankCheck, onFixMethod: {
+                           withAnimation(.budgetChange) { paymentMethod = paymentMethod == "cash" ? "bank" : "cash" }
+                           didSetMethod = true
+                           Haptics.selection()
+                       },
                        onUseTotal: isFromBank ? nil : { amountText = $0.editableAmount },
                        onAdd: { source in
                            Keyboard.dismiss()
                            receiptSource = source
                        }, onOpen: { viewing = $0 }, onDivide: { dividing = true })
+    }
+
+    /// Whether your bank has it too.
+    private var bankCheck: ReceiptBank.Check? {
+        guard !receipts.isEmpty, gap == nil else { return nil }
+        let subject = ReceiptBank.Subject(lines: receipts.lines, amount: amount, date: date, isCash: paymentMethod == "cash",
+                                          isFromBank: isFromBank && expense?.isFromGap != true,
+                                          accountName: expense?.accountName ?? "", createdAt: expense?.createdAt)
+        return ReceiptBank.check(subject, known: known, sent: BankReport.shared.lines, lastSync: BankSync.lastSync)
+    }
+
+    /// The receipt you scanned is of a payment that was there already.
+    private var matchedSection: some View {
+        Section {
+            Label("This payment was already in Budget. The receipt goes with it.", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            Button("No, it's another payment") { onOther?() }
+        }
+    }
+
+    private var possibleSection: some View {
+        Section {
+            ForEach(possible) { expense in
+                Button {
+                    withAnimation(.budgetChange) { matched = expense }
+                } label: {
+                    ExpenseRow(expense: expense, showDate: true)
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            Text("Is it one of these?")
+        } footer: {
+            Text("They cost the same. Tap one to add the receipt to it, so it isn't counted twice.")
+        }
+    }
+
+    /// Looks for the payment of this receipt, so it isn't added twice.
+    private func findPayment() {
+        guard isNew, !isOther, let amount else { return }
+        let lines = receipts.lines
+        let expenses = (try? context.fetch(FetchDescriptor<Expense>())) ?? []
+        if let match = Receipts.match(total: amount, lines: lines, in: expenses, known: known) {
+            withAnimation(.budgetChange) { matched = match }
+        } else {
+            let found = Receipts.matches(total: amount, date: ReceiptText.date(in: lines) ?? date, text: lines.joined(separator: " "),
+                                         in: expenses, payment: ReceiptPayment(lines: lines), known: known)
+            withAnimation(.budgetChange) { possible = Array(found.prefix(3)) }
+        }
     }
 
     /// "8, all in Groceries" or "8, in 3 categories".
@@ -454,6 +547,13 @@ struct ExpenseFormView: View {
             found.append(L("the amount"))
         }
         guard gap == nil else { return }
+        let payment = ReceiptPayment(lines: receipts.lines)
+        let isCard = payment.method == .card || known.account(of: payment) != nil
+        if !didChooseMethod, isCard || payment.method == .cash {
+            paymentMethod = isCard ? "bank" : "cash"
+            didSetMethod = true
+            found.append(L("how you paid"))
+        }
         if note.isEmpty, let shop = ReceiptText.shop(in: lines) {
             note = shop
             found.append(L("the shop"))
@@ -466,6 +566,7 @@ struct ExpenseFormView: View {
         }
         let products = receipts.items.count
         if products > 0 { found.append(products == 1 ? L("1 product") : L("\(products) products")) }
+        findPayment()
     }
 
     /// The category you use for this shop, or what kind of shop it is.
@@ -699,6 +800,10 @@ struct ExpenseFormView: View {
             ruleOffer = offer  // closes the screen after you answer
         } else {
             dismiss()
+            if !isEditing, paymentMethod == "bank", !receipts.isEmpty, !known.names.isEmpty {
+                // Maybe your bank has it already.
+                Task { _ = await BankSync.syncIfNeeded(context: context) }
+            }
             if let trust {
                 // Asked by the whole app, once this screen is gone.
                 Task {

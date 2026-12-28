@@ -146,7 +146,9 @@ enum BankSync {
         }
         // About once a week, look further back to learn which payments are fixed costs.
         let shouldLearn = !background && FixedCostMatcher.needsLearning
-        let fetchFrom = shouldLearn ? min(from, FixedCostMatcher.learningStart) : from
+        var fetchFrom = shouldLearn ? min(from, FixedCostMatcher.learningStart) : from
+        // A receipt of an older payment: look whether the bank has it.
+        if let waiting = ReceiptBank.since(context: context) { fetchFrom = min(fetchFrom, waiting) }
 
         if !force {
             progress.start(banks: banks, checksFixedCosts: checksFixedCosts)
@@ -186,6 +188,9 @@ enum BankSync {
             var added = addForReview(recent, ownIBANs: fetched.ownIBANs, context: context)
             added += IncomingPayments.record(recent, ownIBANs: fetched.ownIBANs, history: fetched.transactions,
                                              context: context)
+            ReceiptBank.claim(fetched.transactions.filter {
+                $0.date < startOfFrom && !plannedIDs.contains($0.id) && !withdrawalIDs.contains($0.id)
+            }, ownIBANs: fetched.ownIBANs, context: context)
             let newPending = PendingPayments.newCandidates(pending: pending, booked: recent, context: context)
             added += addForReview(newPending, ownIBANs: fetched.ownIBANs, context: context, pending: true)
             FixedCostMatcher.removeUncheckedFixedCosts(context: context)
@@ -246,18 +251,31 @@ enum BankSync {
 
     /// A payment you typed in yourself becomes the bank's payment once that comes in, so it isn't
     /// there twice. Same amount, from the day before you typed it to five days later; each one once.
-    /// Your category, parts and text stay.
+    /// With a receipt also up to ten days later, when the account or the shop is the same, and not from
+    /// another account than the receipt says. Your category, parts, receipt and text stay.
     static func takeOverManual(_ transaction: FetchedTransaction, from manual: inout [Expense],
-                               pending: Bool) -> Bool {
+                               pending: Bool, known: ReceiptBank.Known = ReceiptBank.Known()) -> Bool {
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: transaction.date)
         func distance(_ expense: Expense) -> Int {
             calendar.dateComponents([.day], from: calendar.startOfDay(for: expense.date), to: day).day ?? 99
         }
-        let candidates = manual.indices.filter {
-            manual[$0].money == transaction.amount && (-1...5).contains(distance(manual[$0]))
+        let names = transaction.isNameless ? [] : Set(MerchantKey.tokens(transaction.counterparty).filter { $0.count > 3 })
+        /// The lowest one fits best; nil = it isn't this one.
+        func rank(_ expense: Expense) -> (Int, Int, Int)? {
+            let days = distance(expense)
+            guard expense.money == transaction.amount, (-1...10).contains(days) else { return nil }
+            let lines = expense.receiptLines
+            let account = lines.isEmpty ? nil : known.account(of: ReceiptPayment(lines: lines))
+            let isAccount = account?.name == transaction.accountName
+            if let account, account.isCertain, !isAccount, !transaction.accountName.isEmpty { return nil }
+            let words = MerchantKey.tokens(expense.note + " " + (ReceiptText.shop(in: lines) ?? ""))
+            let isNamed = !names.isDisjoint(with: words)
+            if days > 5, lines.isEmpty || !(isAccount || isNamed) { return nil }
+            return (isAccount ? 0 : 1, isNamed ? 0 : 1, abs(days))
         }
-        guard let index = candidates.min(by: { abs(distance(manual[$0])) < abs(distance(manual[$1])) }) else { return false }
+        let candidates = manual.indices.compactMap { index in rank(manual[index]).map { (index: index, rank: $0) } }
+        guard let index = candidates.min(by: { $0.rank < $1.rank })?.index else { return false }
         let expense = manual.remove(at: index)
         expense.externalID = pending ? Expense.pendingExternalID(for: transaction) : transaction.id
         expense.source = "bank"
@@ -307,6 +325,8 @@ enum BankSync {
         let fixedPaymentIDs = FixedCostMatcher.recordedPaymentIDs(context: context)
         var manual = expenses.filter { $0.source.isEmpty && $0.externalID.isEmpty && !$0.isCash && $0.money > 0 }
 
+        let accounts = manual.contains(where: \.hasReceipt) ? ReceiptBank.known(context: context) : ReceiptBank.Known()
+
         var added = 0
         for transaction in transactions where transaction.isDebit {
             guard !known.contains(Expense.pendingPrefix + transaction.id),
@@ -316,7 +336,7 @@ enum BankSync {
                   !ownIBANs.contains(transaction.counterpartyIBAN),
                   !fixedKeys.contains(transaction.merchantKey),
                   !(transaction.isNameless && fixedPaymentIDs.contains(transaction.id)) else { continue }
-            if takeOverManual(transaction, from: &manual, pending: pending) { continue }
+            if takeOverManual(transaction, from: &manual, pending: pending, known: accounts) { continue }
             let expense = Expense(amount: transaction.amount, date: transaction.date,
                                   note: transaction.counterparty, category: nil)
             expense.externalID = pending ? Expense.pendingExternalID(for: transaction) : transaction.id

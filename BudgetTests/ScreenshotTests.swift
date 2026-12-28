@@ -292,6 +292,7 @@ final class ScreenshotTests: XCTestCase {
         context.insert(market)
         market.category = groceries
         try save("43-receipt-match", height: 1100, ReceiptMatchView(images: [], drafts: [pages[0]]))
+        try save("43h-receipt-found-payment", height: 1700, ExpenseFormView(receipts: [pages[0]]))
         Receipts.save(pages, to: market, context: context)
         market.receiptUntil = .now.addingTimeInterval(20 * 86_400)
         for (name, amount) in [("Shoe shop", "89.95"), ("Bookshop", "24.50")] {
