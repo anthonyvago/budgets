@@ -275,6 +275,42 @@ final class ScreenshotTests: XCTestCase {
         context.delete(left)
         context.delete(guess)
 
+        // Receipts.
+        let bought = ["FOOD MARKET", "Main Street 12", "Milk 1,09", "2 x Bread 4,98", "Candle 7,50", "Flowers 12,00", "Cheese 6,45",
+                      "BONUS Bread -0,50", "Subtotaal 31,52", "TOTAAL 31,52", "PIN 31,52", "Thank you!"]
+        var pages: [ReceiptDraft] = []
+        for lines in [bought, Array(bought.reversed())] {
+            var page = ReceiptDraft(image: try XCTUnwrap(ReceiptTests.receipt(lines).jpegData(compressionQuality: 0.8)))
+            page.thumbnail = page.image
+            page.text = lines.joined(separator: "\n")
+            page.isRead = true
+            pages.append(page)
+        }
+        let market = Expense(amount: d("31.52"), date: .now.addingTimeInterval(-86_400), note: "Food Market", category: nil)
+        market.source = "bank"
+        market.accountName = "Current account"
+        context.insert(market)
+        market.category = groceries
+        try save("43-receipt-match", height: 1100, ReceiptMatchView(images: [], drafts: [pages[0]]))
+        Receipts.save(pages, to: market, context: context)
+        market.receiptUntil = .now.addingTimeInterval(20 * 86_400)
+        for (name, amount) in [("Shoe shop", "89.95"), ("Bookshop", "24.50")] {
+            let item = Expense(amount: d(amount), date: .now.addingTimeInterval(-2 * 86_400), note: name, category: nil)
+            context.insert(item)
+            item.category = groceries
+            var page = pages[0]
+            page.id = UUID().uuidString
+            Receipts.save([page], to: item, context: context)
+        }
+        try context.save()
+        try save("43b-receipt-payment", height: 1700, ExpenseFormView(expense: market))
+        try save("43c-receipt-viewer", SavedReceiptViewer(expense: market))
+        try save("43d-receipt-crop", wait: 2.5, ReceiptCropView(draft: pages[0], onCrop: { _ in }))
+        try save("43e-receipt-split", ReceiptItemsView(items: ReceiptText.items(in: bought), total: d("31.52"), main: groceries,
+                                                       categories: try context.fetch(FetchDescriptor<BudgetCategory>()),
+                                                       onAdd: { _, _ in }))
+        try save("43f-receipts", NavigationStack { ReceiptsView() })
+
         BankReport.shared.update(transactions: [
             FetchedTransaction(id: "r1", date: .now, amount: d("3.27"), isDebit: true, counterparty: "Supermarket",
                                accountName: "Current account", isPending: true),

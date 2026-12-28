@@ -827,6 +827,7 @@ enum Notifications {
         rescheduleFixedCosts(context: context)
         rescheduleBankAccess(context: context)
         rescheduleSubscriptions(context: context)
+        Receipts.scheduleReminders(context: context)
 
         let periods = (try? context.fetch(FetchDescriptor<BudgetPeriod>(sortBy: [SortDescriptor(\.startDate)]))) ?? []
         guard let current = periods.last(where: { $0.isCurrent }) else { return }

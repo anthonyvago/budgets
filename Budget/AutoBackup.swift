@@ -12,6 +12,7 @@ import UIKit
 /// - `core.json`: payday, categories, income, fixed costs, rules, goals, planned payments, cash, shop types
 /// - `periods-2026.json`: the periods that start in that year
 /// - `expenses-2026-05.json`: the payments of that month
+/// - `Receipts/<key>.jpg`: the photos of receipts, each written once
 /// - `manifest.json`: when it was made and which parts belong to it (written last)
 enum BackupParts {
     static let manifestName = "manifest.json"
@@ -250,6 +251,7 @@ final class AutoBackup {
         defer { isBackingUp = false }
         do {
             let written = try write(backup)
+            try writeReceipts(context: context)
             lastWrittenCount = written
             lastBackup = .now
             UserDefaults.standard.set(lastBackup, forKey: Self.lastBackupKey)
@@ -299,6 +301,57 @@ final class AutoBackup {
         return changes.write.count
     }
 
+    // MARK: Receipts
+
+    private static let receiptsName = "Receipts"
+    private static let unusedReceiptsKey = "autoBackupUnusedReceipts"
+
+    private func receiptURL(_ key: String, in directory: URL) -> URL {
+        directory.appendingPathComponent(Self.receiptsName).appendingPathComponent(key + ".jpg")
+    }
+
+    /// Each photo is written once: another picture has another key. One you removed stays for a
+    /// month, because the weekly copies can still need it.
+    private func writeReceipts(context: ModelContext) throws {
+        let pages = (try? context.fetch(FetchDescriptor<ReceiptPage>())) ?? []
+        let folder = try resolveFolder()
+        let accessing = folder.startAccessingSecurityScopedResource()
+        defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+        let directory = backupDirectory(in: folder)
+        let receipts = directory.appendingPathComponent(Self.receiptsName)
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: receipts.path)) ?? []
+        guard !pages.isEmpty || !files.isEmpty else { return }
+        try FileManager.default.createDirectory(at: receipts, withIntermediateDirectories: true)
+
+        let names = files.map { $0.hasPrefix(".") && $0.hasSuffix(".icloud") ? String($0.dropFirst().dropLast(7)) : $0 }
+        let there = Set(names.filter { $0.hasSuffix(".jpg") }.map { String($0.dropLast(4)) })
+        for page in pages where !there.contains(page.key) {
+            guard let image = page.image else { continue }
+            try coordinatedWrite(image, to: receiptURL(page.key, in: directory))
+        }
+
+        let saved = UserDefaults.standard.dictionary(forKey: Self.unusedReceiptsKey) as? [String: Double] ?? [:]
+        let now = Date.now.timeIntervalSince1970
+        var unused: [String: Double] = [:]
+        for key in there.subtracting(pages.map(\.key)) {
+            let since = saved[key] ?? now
+            if now - since > 31 * 86_400 {
+                coordinatedRemove(receiptURL(key, in: directory))
+            } else {
+                unused[key] = since
+            }
+        }
+        UserDefaults.standard.set(unused, forKey: Self.unusedReceiptsKey)
+    }
+
+    /// The photo of a receipt in the chosen folder.
+    func receipt(_ key: String) -> Data? {
+        guard isOn, let folder = try? resolveFolder() else { return nil }
+        let accessing = folder.startAccessingSecurityScopedResource()
+        defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+        return try? coordinatedRead(receiptURL(key, in: backupDirectory(in: folder)))
+    }
+
     /// Once a week a full copy, so a wrong change can't overwrite everything. The last 4 are kept.
     private func snapshotIfDue(_ backup: BackupFile, in directory: URL) throws {
         let last = UserDefaults.standard.object(forKey: Self.lastSnapshotKey) as? Date ?? .distantPast
@@ -339,9 +392,17 @@ final class AutoBackup {
     private func readBackup(in directory: URL) throws -> BackupFile {
         let manifest = try readManifest(in: directory)
         do {
-            return try BackupParts.assemble(manifest: manifest) { name in
+            var backup = try BackupParts.assemble(manifest: manifest) { name in
                 try coordinatedRead(directory.appendingPathComponent(name))
             }
+            for index in backup.expenses.indices {
+                backup.expenses[index].receipts = backup.expenses[index].receipts?.map { page in
+                    var page = page
+                    page.image = try? coordinatedRead(receiptURL(page.key, in: directory))
+                    return page
+                }
+            }
+            return backup
         } catch {
             throw BackupError.unreadable
         }

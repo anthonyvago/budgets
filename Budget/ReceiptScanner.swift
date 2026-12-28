@@ -1,23 +1,21 @@
 import UIKit
 import Vision
 
-/// Reads the total from a photo of a receipt, on your iPhone itself.
+/// Reads what's on a photo of a receipt, on your iPhone itself.
 enum ReceiptScanner {
-    static func total(in image: UIImage) async -> Decimal? {
-        guard let picture = image.cgImage else { return nil }
-        let orientation = CGImagePropertyOrientation(image.imageOrientation)
-        return await Task.detached(priority: .userInitiated) {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            request.recognitionLanguages = ["nl-NL", "en-US", "de-DE"]
-            let handler = VNImageRequestHandler(cgImage: picture, orientation: orientation)
-            try? handler.perform([request])
-            let pieces = (request.results ?? []).compactMap { item -> Piece? in
-                item.topCandidates(1).first.map { Piece(text: $0.string, box: item.boundingBox) }
-            }
-            return ReceiptText.total(in: rows(pieces))
-        }.value
+    /// Takes a moment: not on the main thread.
+    static func lines(in image: UIImage) -> [String] {
+        guard let picture = image.cgImage else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["nl-NL", "en-US", "de-DE"]
+        let handler = VNImageRequestHandler(cgImage: picture, orientation: CGImagePropertyOrientation(image.imageOrientation))
+        try? handler.perform([request])
+        let pieces = (request.results ?? []).compactMap { item -> Piece? in
+            item.topCandidates(1).first.map { Piece(text: $0.string, box: item.boundingBox) }
+        }
+        return rows(pieces)
     }
 
     struct Piece {
@@ -61,6 +59,90 @@ enum ReceiptText {
             if let highest = found.max(), highest > 0 { return highest }
         }
         return lines.filter { !contains($0, notTotals + cash) }.flatMap(amounts).max()
+    }
+
+    /// Something you bought, with what it cost. Below 0 for a discount.
+    struct Item: Equatable, Identifiable {
+        let id: Int
+        let name: String
+        let amount: Decimal
+    }
+
+    /// Paid with, and points: not something you bought.
+    private static let notItems: Set<String> = ["pin", "maestro", "visa", "mastercard", "vpay", "betaald", "betaling", "kaart",
+                                                "bankpas", "card", "paid", "gezahlt", "zegels", "btw", "vat", "mwst"]
+
+    /// The lines with an amount above the total.
+    static func items(in lines: [String]) -> [Item] {
+        func contains(_ line: String, _ words: [String]) -> Bool {
+            let lower = line.lowercased()
+            return words.contains { lower.contains($0) }
+        }
+        let ends = ["subtotaal", "sub totaal", "subtotal", "sub total", "te betalen", "totaal", "total", "amount due",
+                    "summe", "gesamt", "zu zahlen"]
+        var result: [Item] = []
+        for (index, line) in lines.enumerated() {
+            if contains(line, ends) {
+                if result.isEmpty { continue }
+                break
+            }
+            guard let amount = amounts(in: line).last, amount > 0, !contains(line, cash),
+                  notItems.isDisjoint(with: line.lowercased().split { !$0.isLetter }.map(String.init)),
+                  date(in: [line]) == nil else { continue }
+            let name = itemName(line)
+            guard name.filter(\.isLetter).count >= 2 else { continue }
+            // "-0,50" or "0,50-".
+            let isDiscount = line.range(of: #"[-−–]\s?(€\s?)?\d+[.,]\d{2}|\d[.,]\d{2}\s?[-−–]"#, options: .regularExpression) != nil
+            result.append(Item(id: index, name: name, amount: isDiscount ? -amount : amount))
+        }
+        return result
+    }
+
+    /// "2 x Milk 1,09 2,18" → "2 x Milk".
+    private static func itemName(_ line: String) -> String {
+        let name = line.replacingOccurrences(of: #"\s*[-−–]?\s?(€|EUR)?\s?\d+\s?[.,]\s?\d{2}.*$"#, with: "", options: .regularExpression)
+        return name.trimmingCharacters(in: CharacterSet(charactersIn: " -−–€.:*"))
+    }
+
+    /// The day on the receipt: "12-05-2026", "12/05/26", "12.05.2026" or "2026-05-12".
+    static func date(in lines: [String], now: Date = .now) -> Date? {
+        let patterns = [(#"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)"#, true),
+                        (#"(?<!\d)(\d{1,2})\s?[-/.]\s?(\d{1,2})\s?[-/.]\s?(\d{4}|\d{2})(?!\d)"#, false)]
+        let calendar = Calendar.current
+        for line in lines {
+            for (pattern, yearFirst) in patterns {
+                guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+                for match in regex.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
+                    let numbers = (1...3).compactMap { Range(match.range(at: $0), in: line).flatMap { Int(line[$0]) } }
+                    guard numbers.count == 3 else { continue }
+                    var year = yearFirst ? numbers[0] : numbers[2]
+                    if year < 100 { year += 2000 }
+                    let day = yearFirst ? numbers[2] : numbers[0]
+                    guard (1...12).contains(numbers[1]), (1...31).contains(day),
+                          let date = calendar.date(from: DateComponents(year: year, month: numbers[1], day: day)),
+                          calendar.component(.day, from: date) == day,
+                          // Not the end of a card or an offer.
+                          date <= now, date > now.addingTimeInterval(-3 * 366 * 86_400) else { continue }
+                    return date
+                }
+            }
+        }
+        return nil
+    }
+
+    /// The shop: usually the first line that's words.
+    static func shop(in lines: [String]) -> String? {
+        let others = ["welkom", "welcome", "kassabon", "bon", "receipt", "datum", "date", "klant", "www", "http", "tel",
+                      "kopie", "copy", "rechnung", "factuur", "invoice"]
+        for line in lines.prefix(5) {
+            let text = line.trimmingCharacters(in: CharacterSet(charactersIn: " *-_=.:|"))
+            let words = Set(text.lowercased().split { !$0.isLetter }.map(String.init))
+            let letters = text.filter(\.isLetter).count
+            guard (3...32).contains(text.count), letters * 10 >= text.count * 7, words.isDisjoint(with: others),
+                  amounts(in: text).isEmpty else { continue }
+            return NiceName.make(text)
+        }
+        return nil
     }
 
     /// Amounts with two decimals: "12,50", "1.234,56" and "12.50".

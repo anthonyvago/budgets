@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import UIKit
 
 // MARK: - Backup file format (JSON)
 
@@ -234,6 +235,16 @@ struct ExpenseBackup: Codable {
     /// Its subcategory and trip (from 1.24).
     var subcategory: String?
     var tripKey: String?
+    /// The pages of the receipt, and until when you can return it (from 1.26).
+    var receipts: [ReceiptBackup]?
+    var receiptUntil: Date?
+}
+
+struct ReceiptBackup: Codable {
+    var key: String
+    var text: String
+    /// The photo. Not in the automatic backup: that keeps each one as a file of its own.
+    var image: Data?
 }
 
 struct ExpensePartBackup: Codable {
@@ -270,7 +281,8 @@ enum BackupError: LocalizedError {
 enum BackupManager {
     /// `stableIDs`: give each category the same ID every time (derived from its database ID), so an
     /// automatic backup only sees a change when something really changed.
-    static func makeBackup(context: ModelContext, stableIDs: Bool = false) -> BackupFile {
+    /// `withPhotos`: the photos of receipts are in it too.
+    static func makeBackup(context: ModelContext, stableIDs: Bool = false, withPhotos: Bool = false) -> BackupFile {
         let categories = (try? context.fetch(FetchDescriptor<BudgetCategory>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
         var ids: [PersistentIdentifier: String] = [:]
         for category in categories {
@@ -364,6 +376,9 @@ enum BackupManager {
                 ExpensePartBackup(categoryID: categoryID(of: $0.category), amount: $0.money)
             }
             let also = expense.alsoCounted.compactMap { categoryID(of: $0) }
+            let receipts = Receipts.pages(of: expense).map {
+                ReceiptBackup(key: $0.key, text: $0.text, image: withPhotos ? $0.image : nil)
+            }
             expenseItems.append(ExpenseBackup(amount: expense.money, date: expense.date, note: expense.note,
                                               createdAt: expense.createdAt,
                                               categoryID: categoryID(of: expense.category),
@@ -382,7 +397,9 @@ enum BackupManager {
                                               splitIncludesMe: expense.splitOthers > 0 ? expense.splitIncludesMe : nil,
                                               repaymentIDs: repaymentIDs[expense.persistentModelID]?.sorted(),
                                               subcategory: expense.subName.isEmpty ? nil : expense.subName,
-                                              tripKey: expense.tripKey.isEmpty ? nil : expense.tripKey))
+                                              tripKey: expense.tripKey.isEmpty ? nil : expense.tripKey,
+                                              receipts: receipts.isEmpty ? nil : receipts,
+                                              receiptUntil: expense.receiptUntil))
         }
 
         let ruleModels = (try? context.fetch(FetchDescriptor<CategoryRule>())) ?? []
@@ -463,7 +480,7 @@ enum BackupManager {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(makeBackup(context: context))
+        let data = try encoder.encode(makeBackup(context: context, withPhotos: true))
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("Budget backup \(todayStamp).json")
         try data.write(to: url, options: .atomic)
@@ -592,6 +609,17 @@ enum BackupManager {
             }
             for id in item.repaymentIDs ?? [] {
                 repaid[id] = expense
+            }
+            // A weekly copy doesn't have the photos; the folder of the automatic backup can.
+            let receipts = (item.receipts ?? []).compactMap { page in
+                (page.image ?? AutoBackup.shared.receipt(page.key)).map {
+                    ReceiptDraft(id: page.key, image: $0, thumbnail: UIImage(data: $0).flatMap(ReceiptImage.thumbnail),
+                                 text: page.text, isRead: !page.text.isEmpty)
+                }
+            }
+            if !receipts.isEmpty {
+                Receipts.save(receipts, to: expense, context: context)
+                expense.receiptUntil = item.receiptUntil
             }
         }
 

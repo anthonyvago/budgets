@@ -284,6 +284,7 @@ enum PeriodManager {
         for item in (try? context.fetch(FetchDescriptor<IncomeSource>())) ?? [] { context.delete(item) }
         for item in (try? context.fetch(FetchDescriptor<FixedCostTemplate>())) ?? [] { context.delete(item) }
         for item in (try? context.fetch(FetchDescriptor<IncomingPayment>())) ?? [] { context.delete(item) }
+        for item in (try? context.fetch(FetchDescriptor<ReceiptPage>())) ?? [] { context.delete(item) }
         for item in (try? context.fetch(FetchDescriptor<ExpensePart>())) ?? [] { context.delete(item) }
         for item in (try? context.fetch(FetchDescriptor<ExpectedIncome>())) ?? [] { context.delete(item) }
         for item in (try? context.fetch(FetchDescriptor<TripBudget>())) ?? [] { context.delete(item) }

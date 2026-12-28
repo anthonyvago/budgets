@@ -14,7 +14,7 @@ struct BudgetApp: App {
         CategoryRule.self, SavingsGoal.self,
         PlannedPayment.self, CashWithdrawal.self, PeriodBudget.self,
         IncomingPayment.self, ExpensePart.self, ExpectedIncome.self,
-        TripBudget.self,
+        TripBudget.self, ReceiptPage.self,
     ])
 
     /// A new store name, so data from the first version is not carried over.
@@ -47,6 +47,7 @@ struct RootView: View {
     @State private var bankFlow = BankConnectFlow.shared
     @State private var isLocked = AppLock.isEnabled
     @State private var saveProblem = SaveProblem.shared
+    @State private var inbox = ReceiptInbox.shared
 
     var body: some View {
         Group {
@@ -71,6 +72,10 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in
+            if url.isFileURL {
+                ReceiptInbox.shared.open(url)
+                return
+            }
             guard BankLink.isCallback(url) else { return }
             Task {
                 await BankConnectFlow.shared.handle(url, context: context)
@@ -78,6 +83,13 @@ struct RootView: View {
         }
         .sheet(isPresented: Binding(get: { bankFlow.phase != nil }, set: { if !$0 { bankFlow.phase = nil } })) {
             BankConnectedSheet()
+        }
+        .background {
+            // A receipt from another app; not before you unlocked Budget.
+            Color.clear.sheet(item: Binding(get: { didCompleteSetup && !(isLocked && lockEnabled) ? inbox.item : nil },
+                                            set: { if $0 == nil { inbox.item = nil } })) { item in
+                ReceiptMatchView(images: item.images)
+            }
         }
         .background {
             // Separate view, so the alert doesn't clash with the bank alert above.
@@ -174,6 +186,7 @@ struct MainView: View {
         .task {
             QuickActions.register()
             refresh()
+            await Receipts.prepare(context: context)
         }
     }
 }

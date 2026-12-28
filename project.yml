@@ -29,6 +29,16 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSFaceIDUsageDescription: Unlock Budget with Face ID.
         NSCameraUsageDescription: Take a photo of a receipt to keep with an expense.
+        NSPhotoLibraryAddUsageDescription: Save the photo of a receipt to your photos.
+        # "Open in Budget" for a photo or PDF of a receipt in another app.
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Receipt
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.image
+              - com.adobe.pdf
         NSLocalNetworkUsageDescription: Send your budget to Home Assistant on your home network.
         # Plain http:// is allowed for the Home Assistant addresses you type in (at home, or a Tailscale
         # IP like 100.x.x.x). Only one ATS key: with NSAllowsLocalNetworking as well, iOS would ignore this one.

@@ -16,7 +16,8 @@ struct DeletedPayment {
     private let accountName: String
     private let needsReview: Bool
     private let paymentMethod: String
-    private let receipt: Data?
+    private let receipts: [ReceiptDraft]
+    private let receiptUntil: Date?
     private let originalMoney: Decimal
     private let originalCurrency: String
     private let splitOthers: Int
@@ -39,7 +40,8 @@ struct DeletedPayment {
         accountName = expense.accountName
         needsReview = expense.needsReview
         paymentMethod = expense.paymentMethod
-        receipt = expense.hasReceipt ? expense.receiptData : nil
+        receipts = Receipts.drafts(of: expense)
+        receiptUntil = expense.receiptUntil
         originalMoney = expense.originalMoney
         originalCurrency = expense.originalCurrency
         splitOthers = expense.splitOthers
@@ -63,8 +65,8 @@ struct DeletedPayment {
         expense.accountName = accountName
         expense.needsReview = needsReview
         expense.paymentMethod = paymentMethod
-        expense.receiptData = receipt
-        expense.hasReceipt = receipt != nil
+        if !receipts.isEmpty { Receipts.save(receipts, to: expense, context: context) }
+        expense.receiptUntil = receiptUntil
         expense.originalMoney = originalMoney
         expense.originalCurrency = originalCurrency
         expense.splitOthers = splitOthers
