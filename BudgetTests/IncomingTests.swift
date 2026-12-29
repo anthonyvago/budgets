@@ -24,11 +24,70 @@ final class IncomingTests: XCTestCase {
                                             history: transactions, context: context)
         XCTAssertEqual(added, 3)
         let payments = try context.fetch(FetchDescriptor<IncomingPayment>(sortBy: [SortDescriptor(\.externalID)]))
-        XCTAssertEqual(payments.map(\.kind), [.income, .transfer, nil])
-        XCTAssertEqual(IncomingPayments.suggestion(for: payments[2]), .cash)
+        XCTAssertEqual(payments.map(\.kind), [.income, .transfer, .cash])
 
         // The next sync doesn't add them again.
         XCTAssertEqual(IncomingPayments.record(transactions, ownIBANs: [], history: [], context: context), 0)
+    }
+
+    func testKnowsACashDepositWithoutAsking() {
+        for text in ["Bank inzake Geldmaat Omschrijving: Storting 29-12-26 15:58 uur, Geldautomaat 123456", "Cash deposit",
+                     "ATM deposit", "Geldstorting", "Bargeldeinzahlung"] {
+            XCTAssertTrue(IncomingPayments.isCashDeposit(text), text)
+        }
+        // Could be something else: asked, or nothing at all.
+        for text in ["Storting spaarrekening", "Terugstorting Geldmaat", "Correctie storting Geldmaat", "Geldmaat", "Deposit house",
+                     "Batman deposit"] {
+            XCTAssertFalse(IncomingPayments.isCashDeposit(text), text)
+        }
+        XCTAssertTrue(IncomingPayments.looksLikeCashDeposit("Storting spaarrekening"))
+        XCTAssertFalse(IncomingPayments.looksLikeCashDeposit("Terugstorting"))
+    }
+
+    func testDepositIsBookedByItself() throws {
+        let context = try makeTestContext()
+        let savedCounted = UserDefaults.standard.object(forKey: CashWallet.countedKey)
+        let savedAt = UserDefaults.standard.object(forKey: CashWallet.countedAtKey)
+        defer {
+            UserDefaults.standard.set(savedCounted, forKey: CashWallet.countedKey)
+            UserDefaults.standard.set(savedAt, forKey: CashWallet.countedAtKey)
+        }
+        let calendar = Calendar.current
+        let day = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 5, day: 12)))
+        // Counted that morning, deposited in the afternoon. The bank only gives the day.
+        CashWallet.restore(counted: d("500"), countedAt: day.addingTimeInterval(9 * 3600))
+        func deposit(_ id: String, _ amount: String, _ time: String) -> FetchedTransaction {
+            FetchedTransaction(id: id, date: day, amount: d(amount), isDebit: false, counterparty: "Bank inzake Geldmaat",
+                               details: "Storting 12-05-26 \(time) uur, Geldautomaat 123456")
+        }
+        // One that was waiting for you from before, and a new one.
+        let waiting = deposit("old", "100", "15:58")
+        context.insert(IncomingPayment(externalID: waiting.id, name: waiting.counterparty, amount: waiting.amount, date: day,
+                                       accountName: "", details: waiting.details))
+        for _ in 1...2 {
+            _ = IncomingPayments.record([waiting, deposit("new", "250", "16:10")], ownIBANs: [], history: [], context: context)
+        }
+        let payments = try context.fetch(FetchDescriptor<IncomingPayment>())
+        XCTAssertEqual(payments.map(\.kind), [.cash, .cash])
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<CashWithdrawal>()), 2)
+        XCTAssertEqual(CashWallet.currentBalance(context: context), d("150"))
+
+        // Before you counted: what you counted is already without it.
+        _ = IncomingPayments.record([deposit("early", "50", "08:15")], ownIBANs: [], history: [], context: context)
+        XCTAssertEqual(CashWallet.currentBalance(context: context), d("150"))
+    }
+
+    func testMomentAtTheMachine() throws {
+        let calendar = Calendar.current
+        let day = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 5, day: 12)))
+        let time = day.addingTimeInterval(15 * 3600 + 58 * 60)
+        for text in ["Storting 12-05-26 15:58 uur", "GEA 12.05.26/15.58", "12-05-2026 15:58"] {
+            XCTAssertEqual(CashWallet.moment(in: text, booked: day.addingTimeInterval(86_400)), time, text)
+        }
+        // No time, or not around the day it was booked.
+        XCTAssertEqual(CashWallet.moment(in: "Storting", booked: day), day)
+        XCTAssertEqual(CashWallet.moment(in: "Contract 12-05-20 15:58", booked: day), day)
+        XCTAssertEqual(CashWallet.moment(in: "99-05-26 15:58", booked: day), day)
     }
 
     func testCashDepositComesOffYourCash() throws {
