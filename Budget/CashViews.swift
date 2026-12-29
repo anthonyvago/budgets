@@ -90,6 +90,22 @@ enum CashWallet {
         return words.contains("atm") || words.contains("gea")
     }
 
+    /// When you were at the machine: "29-12-26 15:58 uur" or "29.12.26/15.58". The bank only books a day,
+    /// and then a count from that morning would seem to be from after it.
+    static func moment(in text: String, booked: Date) -> Date {
+        let pattern = #"(?<!\d)(\d{1,2})[-./](\d{1,2})[-./](\d{4}|\d{2})[ /,T]{1,3}(\d{1,2})[:.](\d{2})(?!\d)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return booked }
+        let numbers = (1...5).compactMap { Range(match.range(at: $0), in: text).flatMap { Int(text[$0]) } }
+        guard numbers.count == 5, (1...31).contains(numbers[0]), (1...12).contains(numbers[1]), numbers[3] < 24, numbers[4] < 60,
+              let date = Calendar.current.date(from: DateComponents(
+                year: numbers[2] < 100 ? 2000 + numbers[2] : numbers[2], month: numbers[1], day: numbers[0],
+                hour: numbers[3], minute: numbers[4])),
+              // Booked the same day or a few days later.
+              abs(date.timeIntervalSince(booked)) < 6 * 86_400 else { return booked }
+        return date
+    }
+
     /// Records ATM withdrawals as cash (not as spending). Returns the IDs of all withdrawals,
     /// also ones recorded before, so they aren't imported as expenses.
     @discardableResult
@@ -102,7 +118,8 @@ enum CashWallet {
             ids.insert(transaction.id)
             guard !known.contains(transaction.id) else { continue }
             context.insert(CashWithdrawal(externalID: transaction.id, amount: transaction.amount,
-                                          date: transaction.date, accountName: transaction.accountName))
+                                          date: moment(in: transaction.details, booked: transaction.date),
+                                          accountName: transaction.accountName))
             known.insert(transaction.id)
             changed = true
         }

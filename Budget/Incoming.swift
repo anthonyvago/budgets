@@ -137,7 +137,24 @@ enum IncomingPayments {
         let lower = text.lowercased()
         let phrases = ["storting", "stortingsautomaat", "geldstorting", "cash deposit", "deposit at", "bargeld",
                        "einzahlung"]
-        return phrases.contains { lower.contains($0) }
+        // Money a shop gives back isn't.
+        return !lower.contains("terugstorting") && phrases.contains { lower.contains($0) }
+    }
+
+    /// Put in at a machine, or the bank says it was cash: then there's nothing to ask. Only "Storting"
+    /// can also be money for your savings, so that's still a suggestion.
+    static func isCashDeposit(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        guard looksLikeCashDeposit(lower) || lower.contains("deposit"),
+              !["correctie", "storno", "terugboeking", "reversal"].contains(where: { lower.contains($0) }) else { return false }
+        let certain = ["geldautomaat", "geldmaat", "stortingsautomaat", "stortautomaat", "geldstorting", "contante storting",
+                       "storting contant", "cash deposit", "bargeld", "bareinzahlung"]
+        return certain.contains { lower.contains($0) }
+            || lower.split(whereSeparator: { !$0.isLetter }).contains("atm")
+    }
+
+    static func isCashDeposit(_ payment: IncomingPayment) -> Bool {
+        isCashDeposit(payment.name + " " + payment.details)
     }
 
     /// What it probably is, for preselecting a choice.
@@ -145,14 +162,18 @@ enum IncomingPayments {
         looksLikeCashDeposit(payment.name + " " + payment.details) ? .cash : nil
     }
 
-    /// Saves new incoming bank payments. Transfers between your own accounts and regular income
-    /// are recognised by themselves; the rest is left for you to check. Returns how many are new.
+    /// Saves new incoming bank payments. Transfers between your own accounts, cash you deposited and
+    /// regular income are recognised by themselves; the rest is left for you to check. Returns how many are new.
     @discardableResult
     static func record(_ transactions: [FetchedTransaction], ownIBANs: Set<String>,
                        history: [FetchedTransaction], context: ModelContext) -> Int {
+        let saved = (try? context.fetch(FetchDescriptor<IncomingPayment>())) ?? []
+        // Still to check from before a deposit was recognised by itself.
+        for payment in saved where payment.needsCheck && isCashDeposit(payment) {
+            set(payment, to: .cash, context: context)
+        }
         let incoming = transactions.filter { !$0.isDebit && !$0.isPending }
         guard !incoming.isEmpty else { return 0 }
-        let saved = (try? context.fetch(FetchDescriptor<IncomingPayment>())) ?? []
         let existing = Set(saved.map(\.externalID))
         // Recognised by the account number before transfers had their own place.
         let own = Dictionary(incoming.filter { ownIBANs.contains($0.counterpartyIBAN) }.map { ($0.id, $0) },
@@ -174,16 +195,19 @@ enum IncomingPayments {
             let payment = IncomingPayment(externalID: transaction.id, name: transaction.counterparty,
                                           amount: transaction.amount, date: transaction.date,
                                           accountName: transaction.accountName, details: transaction.details)
+            context.insert(payment)
             if extraKeys.contains(extraPrefix + transaction.id) {
                 payment.kindRaw = IncomingKind.extra.rawValue  // imported before as extra income
             } else if ownIBANs.contains(transaction.counterpartyIBAN) {
                 payment.kindRaw = IncomingKind.transfer.rawValue
                 payment.isOwnTransfer = true
                 payment.fromAccount = OwnTransfers.label(ofIBAN: transaction.counterpartyIBAN, context: context)
+            } else if isCashDeposit(payment) {
+                // Before regular income: depositing every month doesn't make it a salary.
+                set(payment, to: .cash, context: context)
             } else if incomeKeys.contains(transaction.merchantKey) {
                 payment.kindRaw = IncomingKind.income.rawValue
             }
-            context.insert(payment)
             added += 1
         }
         if added > 0 {
@@ -225,7 +249,8 @@ enum IncomingPayments {
         case .cash:
             // A withdrawal the other way round: it leaves your wallet.
             context.insert(CashWithdrawal(externalID: depositPrefix + payment.externalID, amount: -payment.money,
-                                          date: payment.date, accountName: payment.accountName))
+                                          date: CashWallet.moment(in: payment.details, booked: payment.date),
+                                          accountName: payment.accountName))
         case .refund:
             // A negative expense in the category, so it lowers what you spent there.
             let expense = Expense(amount: -payment.money, date: payment.date, note: payment.name, category: nil)
