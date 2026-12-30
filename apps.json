@@ -10,6 +10,15 @@
       "bundleIdentifier": "com.anthony.budget",
       "versions": [
         {
+          "version": "1.26.1",
+          "buildVersion": "63",
+          "date": "2026-12-30T00:04:22Z",
+          "localizedDescription": "Contant geld dat je bij een automaat stort, wordt vanzelf herkend en gaat van je contante geld af, met de juiste tijd",
+          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.26.1/Budget.ipa",
+          "size": 4832473,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.26.0",
           "buildVersion": "62",
           "date": "2026-12-28T21:59:24Z",
@@ -88,15 +97,6 @@
           "localizedDescription": "Home: what you can spend a day now goes with the choice you made",
           "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.20.1/Budget.ipa",
           "size": 3193488,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.20.0",
-          "buildVersion": "53",
-          "date": "2026-12-23T00:37:56Z",
-          "localizedDescription": "A clearer Home, easier forms, animations, and 388 icons you can search",
-          "downloadURL": "https://github.com/avagomdx/budgets/releases/download/v1.20.0/Budget.ipa",
-          "size": 3193699,
           "minOSVersion": "17.0"
         }
       ],
